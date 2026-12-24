@@ -64,6 +64,22 @@ HIRESIA_JNI(jlong, AudioServer_1getTotalLengthMillisecondsOfCurrentTrack)(JNIEnv
     return AudioEngine::getInstance().getTotalDurationMs();
 }
 
+HIRESIA_JNI(void, AudioServer_1updateDuration)(JNIEnv* env, jclass clazz, jlong durationMs) {
+    AudioEngine::getInstance().updateDurationMs(durationMs);
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1scheduleGaplessTransition)(JNIEnv* env, jclass clazz, jlong nextDurationMs) {
+    return AudioEngine::getInstance().scheduleGaplessTransition(nextDurationMs) ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(void, AudioServer_1cancelGaplessTransition)(JNIEnv* env, jclass clazz) {
+    AudioEngine::getInstance().cancelGaplessTransition();
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1consumeGaplessTransitionCompleted)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().consumeGaplessTransitionCompleted() ? JNI_TRUE : JNI_FALSE;
+}
+
 // USB Host Device Connection
 HIRESIA_JNI(jboolean, AudioServer_1InitUSBDevice)(JNIEnv* env, jclass clazz,
                                                   jint fd, jint vid, jint pid, jstring deviceName) {
@@ -106,6 +122,14 @@ HIRESIA_JNI(jboolean, AudioServer_1isUSBConnected)(JNIEnv* env, jclass clazz) {
 
 HIRESIA_JNI(jboolean, AudioServer_1isUSBUAC2)(JNIEnv* env, jclass clazz) {
     return AudioEngine::getInstance().isUSBUAC2() ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1isUSBNativeDsdSupported)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().isUSBNativeDsdSupported() ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1isUSBNativeDsdActive)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().isUSBNativeDsdActive() ? JNI_TRUE : JNI_FALSE;
 }
 
 HIRESIA_JNI(jstring, AudioServer_1getUSBDeviceName)(JNIEnv* env, jclass clazz) {
@@ -261,6 +285,35 @@ HIRESIA_JNI(jint, AudioServer_1getDsdMode)(JNIEnv* env, jclass clazz) {
     return AudioEngine::getInstance().getDsdMode();
 }
 
+// Honest Real-Time Signal Path Telemetry
+HIRESIA_JNI(jboolean, AudioServer_1isDspProcessingActive)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().isDspProcessingActive() ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1isResamplingActive)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().isResamplingActive() ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1isDownQuantizing)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().isDownQuantizing() ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1isActuallyBitPerfect)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().isActuallyBitPerfect() ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jint, AudioServer_1getActualOutputBitDepth)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().getActualOutputBitDepth();
+}
+
+HIRESIA_JNI(jint, AudioServer_1getActualOutputFormatCode)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().getActualOutputFormatCode();
+}
+
+HIRESIA_JNI(jint, AudioServer_1getActualUsbSubslotBytes)(JNIEnv* env, jclass clazz) {
+    return AudioEngine::getInstance().getActualUsbSubslotBytes();
+}
+
 // DSP - Equalizer
 HIRESIA_JNI(void, AudioServer_1setUseGraphicEQ)(JNIEnv* env, jclass clazz, jboolean enable) {
     AudioEngine::getInstance().getDsp().setUseGraphicEQ(enable);
@@ -392,6 +445,13 @@ HIRESIA_JNI(jboolean, AudioServer_1nativeDecoderOpenFd)(JNIEnv* env, jclass claz
     std::string hint = cHint ? cHint : "";
     if (cHint) env->ReleaseStringUTFChars(hintName, cHint);
     return AudioEngine::getInstance().getNativeDecoder().openFd(fd, hint) ? JNI_TRUE : JNI_FALSE;
+}
+
+HIRESIA_JNI(jboolean, AudioServer_1nativeDecoderOpenStreamFd)(JNIEnv* env, jclass clazz, jint fd, jstring hintName) {
+    const char* cHint = hintName ? env->GetStringUTFChars(hintName, nullptr) : nullptr;
+    std::string hint = cHint ? cHint : "";
+    if (cHint) env->ReleaseStringUTFChars(hintName, cHint);
+    return AudioEngine::getInstance().getNativeDecoder().openStreamFd(fd, hint) ? JNI_TRUE : JNI_FALSE;
 }
 
 HIRESIA_JNI(jint, AudioServer_1nativeDecoderGetSampleRate)(JNIEnv* env, jclass clazz) {

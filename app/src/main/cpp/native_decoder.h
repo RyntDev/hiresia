@@ -13,7 +13,7 @@
 /**
  * Native C++ Hi-Res Audio Decoder for:
  * - Lossless PCM: FLAC, WAV/RF64/W64, AIFF/AIFF-C, ALAC (M4A), WavPack (.wv incl. DSD), TTA (.tta)
- * - Native DSD: DSF, DFF (DSDIFF) with DoP v1.1, Native DSD, and 64-tap FIR DSD-to-PCM
+ * - Native DSD: DSF, DFF (DSDIFF) with DoP v1.1, Native DSD, and Multi-Stage 64-bit Byte-LUT DSD-to-PCM
  * - High-Precision Lossy: OGG Vorbis (stb_vorbis), MP3 (dr_mp3 float32 -> int32)
  *
  * Bypasses Android MediaCodec completely:
@@ -24,6 +24,14 @@
  */
 class NativeLosslessDecoder {
 public:
+    struct StreamPrefixReader {
+        FILE* fp = nullptr;
+        std::vector<uint8_t> probeBuf;
+        size_t probePos = 0;
+        bool inProbeMode = true;
+        int64_t totalRead = 0;
+    };
+
     enum class FormatType {
         NONE = 0,
         FLAC = 1,
@@ -43,6 +51,7 @@ public:
 
     bool openPath(const std::string& path);
     bool openFd(int fd, const std::string& hintName);
+    bool openStreamFd(int fd, const std::string& hintName);
     void close();
 
     bool isOpen() const { return formatType != FormatType::NONE; }
@@ -77,6 +86,7 @@ private:
     std::recursive_mutex decoderMutex;
     FormatType formatType = FormatType::NONE;
     FILE* filePtr = nullptr;
+    StreamPrefixReader streamReader;
 
     void* flacHandle = nullptr;
     void* wavHandle = nullptr;
@@ -121,7 +131,7 @@ private:
     std::vector<uint8_t> dsdBlockBuf;
     std::vector<uint8_t> dsdLeftBuf;
     std::vector<uint8_t> dsdRightBuf;
-    std::vector<float> dsdPcmFloatBuf;
+    std::vector<double> dsdPcmDoubleBuf;
     size_t dsdBufferedBytes = 0;
     size_t dsdBufferedOffset = 0;
 };

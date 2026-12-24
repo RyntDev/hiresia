@@ -165,12 +165,9 @@ object AudioSettingsRepository {
                 else -> DsdModeOption.DOP
             }
         } else {
-            // Internal phone audio output (Internal Hi-Res driver)
-            if (isHiResDriverEnabled && isDsdHiResWhenPossible) {
-                DsdModeOption.DOP
-            } else {
-                DsdModeOption.DSD_TO_PCM
-            }
+            // Internal phone audio output: always use Hiresia's 64-bit Multi-Stage Byte-LUT DSD->PCM
+            // (raw DoP over Android AAudio float/mixer corrupts 0x05/0xFA markers into noise)
+            DsdModeOption.DSD_TO_PCM
         }
     }
 
@@ -178,24 +175,31 @@ object AudioSettingsRepository {
         val bitPerfect = isBitPerfect
         val hiRes = isHiResDriverEnabled
         val usbEx = isUsbExclusiveEnabled && isUsbConnected
+        val nativeDsp = try { AudioUtilsJNI.AudioServer_isDspProcessingActive() } catch (_: Exception) { false }
+        val nativeResamp = try { AudioUtilsJNI.AudioServer_isResamplingActive() } catch (_: Exception) { false }
+        val nativeBp = try { AudioUtilsJNI.AudioServer_isActuallyBitPerfect() } catch (_: Exception) { false }
 
         return when {
-            isUsbConnected && usbEx && bitPerfect ->
-                "Source → Bit-Perfect → USB Exclusive Driver → DAC"
+            isUsbConnected && usbEx && (nativeBp || (bitPerfect && !nativeDsp && !nativeResamp)) ->
+                "Source → Bit-Exact Pass → USB Direct Driver → DAC"
+            isUsbConnected && usbEx && nativeDsp && nativeResamp ->
+                "Source → 64-Bit DSP → 64-Bit Sinc → USB Direct Driver → DAC"
+            isUsbConnected && usbEx && nativeDsp ->
+                "Source → 64-Bit DSP → USB Direct Driver → DAC"
+            isUsbConnected && usbEx && nativeResamp ->
+                "Source → 64-Bit Sinc Resampler → USB Direct Driver → DAC"
             isUsbConnected && usbEx ->
-                "Source → USB Exclusive Driver → DAC"
-            isUsbConnected && bitPerfect ->
-                "Source → Bit-Perfect → Android USB Audio → DAC"
+                "Source → 64-Bit Engine → USB Direct Driver → DAC"
             isUsbConnected ->
-                "Source → Android USB Audio → DAC"
-            hiRes && bitPerfect ->
-                "Source → Bit-Perfect → Hi-Res Direct Driver → Internal Audio"
+                "Source → 64-Bit Engine → Android USB Audio → DAC"
+            nativeDsp && hiRes ->
+                "Source → 64-Bit DSP → AAudio (Android Audio) → Internal"
             hiRes ->
-                "Source → Hi-Res Direct Driver → Internal Audio"
-            bitPerfect ->
-                "Source → Bit-Perfect → Android Audio → Internal Audio"
+                "Source → 64-Bit Engine → AAudio (Android Audio) → Internal"
+            nativeDsp ->
+                "Source → 64-Bit DSP → Android Audio Mixer → Internal"
             else ->
-                "Source → Android System Mixer → Internal Audio"
+                "Source → Android Audio Mixer → Internal"
         }
     }
 
@@ -318,6 +322,7 @@ object AudioSettingsRepository {
             clamped.type.id,
             clamped.enabled
         )
+        com.hiresia.audioplayer.engine.AudioPlayerController.refreshSignalPathState()
     }
 
     fun applyEqProfile(profile: EqProfile) {

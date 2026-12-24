@@ -569,6 +569,52 @@ class HiresiaLibraryDatabase private constructor(context: Context) :
         }
     }
 
+    data class SongFormatUpdate(
+        val songId: Long,
+        val format: String,
+        val sampleRate: Int,
+        val bitDepth: Int,
+        val channels: Int
+    )
+
+    fun updateSongFormatMetadata(songId: Long, format: String, sampleRate: Int, bitDepth: Int, channels: Int) {
+        if (songId <= 0L) return
+        try {
+            val values = ContentValues().apply {
+                put("FileType", format)
+                if (sampleRate > 0) put("SampleRate", sampleRate)
+                if (bitDepth > 0) put("Resolution", bitDepth)
+                if (channels > 0) put("Channels", channels)
+            }
+            writableDatabase.update("Song", values, "_id = ?", arrayOf(songId.toString()))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed updating format metadata for song $songId: ${e.message}")
+        }
+    }
+
+    fun updateSongFormatsBatch(updates: List<SongFormatUpdate>) {
+        if (updates.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (u in updates) {
+                val values = ContentValues().apply {
+                    put("FileType", u.format)
+                    if (u.sampleRate > 0) put("SampleRate", u.sampleRate)
+                    if (u.bitDepth > 0) put("Resolution", u.bitDepth)
+                    if (u.channels > 0) put("Channels", u.channels)
+                }
+                db.update("Song", values, "_id = ?", arrayOf(u.songId.toString()))
+            }
+            db.setTransactionSuccessful()
+            Log.i(TAG, "Repaired format metadata for ${updates.size} existing tracks in SQLite")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed batch format repair: ${e.message}")
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /* -------------------------------------------------------------
      * Query Methods (C++ Engine queries)
      * ------------------------------------------------------------- */
@@ -648,6 +694,9 @@ class HiresiaLibraryDatabase private constructor(context: Context) :
             } catch (ignored: Exception) {}
         }
 
+        val sr = cursor.getInt(srCol)
+        val computedDsdRate = if (isDsd) com.hiresia.audioplayer.repository.MediaRepository.computeDsdRate(sr) else 0
+
         return AudioTrack(
             id = cursor.getLong(idCol),
             title = cursor.getString(nameCol),
@@ -655,12 +704,12 @@ class HiresiaLibraryDatabase private constructor(context: Context) :
             album = cursor.getString(albCol) ?: "Unknown Album",
             path = effectivePath,
             durationMs = cursor.getLong(durCol),
-            sampleRate = cursor.getInt(srCol),
+            sampleRate = sr,
             bitDepth = cursor.getInt(resCol),
             channels = cursor.getInt(chCol),
             format = format,
             isDsd = isDsd,
-            dsdRate = if (isDsd) 64 else 0,
+            dsdRate = computedDsdRate,
             albumArtUri = artUri,
             sizeBytes = if (effectivePath.startsWith("/")) File(effectivePath).length() else 0L,
             rawPath = effectiveRawPath,

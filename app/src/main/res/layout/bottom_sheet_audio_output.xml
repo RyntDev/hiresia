@@ -61,7 +61,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:src="@drawable/ic_close_white"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ripple_circle"
             app:tint="@color/text_secondary"
             android:contentDescription="Tutup" />
 
@@ -70,9 +70,8 @@
     <View
         android:id="@+id/viewSheetDivider"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#1E222D"
-        android:layout_marginBottom="12dp" />
+        android:layout_height="0dp"
+        android:visibility="gone" />
 
     <!-- Scrollable Audio Pipeline Timeline -->
     <androidx.core.widget.NestedScrollView
@@ -228,7 +227,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="App version: 2.0 (C++ Engine)"
+                        android:text="Hiresia Native C++20 Engine"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 

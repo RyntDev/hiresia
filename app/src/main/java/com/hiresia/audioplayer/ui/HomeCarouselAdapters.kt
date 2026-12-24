@@ -189,6 +189,7 @@ class HomeRecentCarouselAdapter(
 
         val frame = FrameLayout(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(sizePx, sizePx)
+            foreground = androidx.core.content.ContextCompat.getDrawable(ctx, com.hiresia.audioplayer.R.drawable.ripple_card_22)
         }
         val artView = PastelCardArtView(ctx, isVinylAlbumStyle = false).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -455,6 +456,7 @@ class HomeArtistCarouselAdapter(
         }
         val frame = FrameLayout(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(sizePx, sizePx)
+            foreground = androidx.core.content.ContextCompat.getDrawable(ctx, com.hiresia.audioplayer.R.drawable.ripple_circle)
         }
         val circleView = CircleInitialView(ctx).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

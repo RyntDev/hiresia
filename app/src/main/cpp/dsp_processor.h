@@ -76,6 +76,7 @@ public:
     void init(float sampleRate);
     void setLevel(int level); // 0 (off) to 10 (max)
     void process(float& left, float& right);
+    void processDouble(double& left, double& right);
     void reset();
 
 private:
@@ -147,8 +148,9 @@ public:
     // Check if any DSP stage (EQ, AutoGain, Balance, Crossfeed, Mono, Volume/ReplayGain) is active
     bool hasActiveDsp() const;
 
-    // Process interleaved audio buffer in-place
+    // Process interleaved audio buffer in-place (32-bit compatibility & end-to-end 64-bit reference path)
     void processInterleaved(float* buffer, int numFrames);
+    void processInterleavedDouble(double* buffer, int numFrames);
 
 private:
     void updateFilters(bool snap = false);

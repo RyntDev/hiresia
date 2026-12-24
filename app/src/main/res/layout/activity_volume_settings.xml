@@ -23,7 +23,7 @@
             android:layout_height="44dp"
             android:src="@drawable/ic_chevron_right"
             android:rotation="180"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/ripple_circle"
             app:tint="@color/text_primary"
             android:contentDescription="Kembali" />
 
@@ -45,6 +45,7 @@
             android:layout_width="wrap_content"
             android:layout_height="34dp"
             android:background="@drawable/bg_pill_lime"
+            android:foreground="@drawable/ripple_pill"
             android:gravity="center"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
@@ -128,17 +129,18 @@
 
             </LinearLayout>
 
-            <!-- ===================== KATEGORI 1: KONTROL & TOMBOL VOLUME ===================== -->
+            <!-- ===================== KATEGORI 1: KONTROL VOLUME ===================== -->
             <TextView
                 android:id="@+id/tvSubSectionVolControl"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="1. KONTROL &amp; TOMBOL VOLUME"
-                android:textColor="@color/lime_primary"
-                android:textSize="12sp"
+                android:text="KONTROL VOLUME"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
                 android:fontFamily="sans-serif-bold"
-                android:letterSpacing="0.05"
-                android:layout_marginBottom="10dp" />
+                android:letterSpacing="0.08"
+                android:paddingStart="6dp"
+                android:layout_marginBottom="8dp" />
 
             <LinearLayout
                 android:id="@+id/cardVolControl"
@@ -278,16 +280,15 @@
                             android:layout_height="wrap_content"
                             android:text="Kendali Tombol Volume Fisik"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-medium" />
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Gunakan tombol volume fisik ponsel untuk mengatur volume USB DAC atau DSP secara langsung"
+                            android:text="Atur volume DAC atau DSP dari tombol HP"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="1dp" />
 
                     </LinearLayout>
 
@@ -329,16 +330,15 @@
                             android:layout_height="wrap_content"
                             android:text="Tutup Otomatis Panel Volume"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-medium" />
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Sembunyikan jendela kontrol volume secara otomatis setelah 2,5 detik tidak disentuh"
+                            android:text="Sembunyikan panel otomatis setelah 2,5 detik"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="1dp" />
 
                     </LinearLayout>
 
@@ -354,17 +354,18 @@
 
             </LinearLayout>
 
-            <!-- ===================== KATEGORI 2: VOLUME PERANGKAT KERAS (USB DAC) ===================== -->
+            <!-- ===================== KATEGORI 2: USB DAC HARDWARE ===================== -->
             <TextView
                 android:id="@+id/tvSubSectionVolHardware"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="2. VOLUME PERANGKAT KERAS (USB DAC)"
-                android:textColor="@color/lime_primary"
-                android:textSize="12sp"
+                android:text="USB DAC HARDWARE"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
                 android:fontFamily="sans-serif-bold"
-                android:letterSpacing="0.05"
-                android:layout_marginBottom="10dp" />
+                android:letterSpacing="0.08"
+                android:paddingStart="6dp"
+                android:layout_marginBottom="8dp" />
 
             <LinearLayout
                 android:id="@+id/cardVolHardware"
@@ -450,18 +451,17 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Batas Aman Volume DAC (Maks. 80%)"
+                            android:text="Batas Aman Volume DAC (80%)"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-medium" />
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Batasi puncak volume DAC pada 80% untuk melindungi pendengaran dan IEM sensitif. Matikan untuk membuka batas penuh 100% (0.0 dB)."
+                            android:text="Lindungi IEM sensitif · matikan untuk 100%"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="1dp" />
 
                     </LinearLayout>
 
@@ -503,16 +503,15 @@
                             android:layout_height="wrap_content"
                             android:text="Sinkronisasi Paksa Volume DAC"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-medium" />
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Kirim penguatan kanal Kiri, Kanan, dan Utama secara bersamaan apabila suara DAC terasa berat sebelah"
+                            android:text="Samakan penguatan kanal L/R &amp; Master"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="1dp" />
 
                     </LinearLayout>
 
@@ -552,18 +551,17 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Kendali Volume Saat Layar Mati (Android 12+)"
+                            android:text="Volume Saat Layar Mati"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-medium" />
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Jaga agar tombol volume fisik ponsel tetap merespons pengaturan USB DAC ketika layar mati"
+                            android:text="Tetap kontrol USB DAC saat layar mati"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="1dp" />
 
                     </LinearLayout>
 
@@ -579,17 +577,18 @@
 
             </LinearLayout>
 
-            <!-- ===================== KATEGORI 3: PEMROSESAN & NORMALISASI SUARA ===================== -->
+            <!-- ===================== KATEGORI 3: DSP & NORMALISASI ===================== -->
             <TextView
                 android:id="@+id/tvSubSectionVolDsp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="3. PEMROSESAN &amp; NORMALISASI SUARA"
-                android:textColor="@color/lime_primary"
-                android:textSize="12sp"
+                android:text="DSP &amp; NORMALISASI"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
                 android:fontFamily="sans-serif-bold"
-                android:letterSpacing="0.05"
-                android:layout_marginBottom="10dp" />
+                android:letterSpacing="0.08"
+                android:paddingStart="6dp"
+                android:layout_marginBottom="8dp" />
 
             <LinearLayout
                 android:id="@+id/cardVolDsp"
@@ -674,18 +673,17 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Penghalus Kuantisasi (TPDF Dithering)"
+                            android:text="TPDF Dithering"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-medium" />
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Pertahankan detail suara mikro saat volume perangkat lunak atau ekualiser aktif (otomatis dilewati saat Bit-Perfect)"
+                            android:text="Aktif saat DSP · dilewati saat Bit-Perfect"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp"
-                            android:layout_marginTop="2dp" />
+                            android:layout_marginTop="1dp" />
 
                     </LinearLayout>
 

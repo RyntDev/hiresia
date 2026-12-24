@@ -5,30 +5,42 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
+    android:paddingStart="0dp"
+    android:paddingEnd="0dp"
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp"
     android:background="?attr/selectableItemBackground">
 
-    <!-- Drag Handle (36dp touch target around 20dp icon) -->
+    <!-- Drag Handle (subtle, full touch target) -->
     <ImageView
         android:id="@+id/ivTrackDragHandle"
-        android:layout_width="36dp"
+        android:layout_width="32dp"
         android:layout_height="36dp"
-        android:padding="8dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_drag_handle"
         app:tint="@color/text_secondary"
-        android:layout_marginEnd="4dp"
+        android:alpha="0.45"
         android:contentDescription="Geser urutan lagu" />
 
-    <!-- Track Thumbnail -->
-    <ImageView
-        android:id="@+id/ivTrackThumb"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:scaleType="centerCrop" />
+    <!-- Rounded Track Thumbnail -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        app:cardCornerRadius="6dp"
+        app:cardElevation="0dp"
+        app:cardBackgroundColor="@color/surface_card">
+
+        <ImageView
+            android:id="@+id/ivTrackThumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop" />
+
+    </androidx.cardview.widget.CardView>
 
     <!-- Track Info -->
     <LinearLayout
@@ -37,26 +49,27 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:layout_marginStart="12dp"
-        android:layout_marginEnd="8dp">
+        android:layout_marginEnd="6dp">
 
         <TextView
             android:id="@+id/tvTrackTitle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Judul Lagu"
             android:textColor="@color/text_primary"
-            android:textSize="14sp"
+            android:textSize="14.5sp"
             android:fontFamily="sans-serif-medium"
             android:singleLine="true"
             android:ellipsize="end" />
 
         <TextView
             android:id="@+id/tvTrackSubtitle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Artis · 3:45"
             android:textColor="@color/text_secondary"
             android:textSize="12sp"
+            android:fontFeatureSettings="tnum"
             android:fontFamily="sans-serif"
             android:layout_marginTop="2dp"
             android:singleLine="true"
@@ -64,14 +77,17 @@
 
     </LinearLayout>
 
-    <!-- Remove Track Button ✕ -->
+    <!-- Subtle Remove Track Button ✕ -->
     <ImageButton
         android:id="@+id/btnRemoveTrack"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:padding="9dp"
+        android:scaleType="centerInside"
+        android:background="@drawable/ripple_circle"
         android:src="@drawable/ic_close_white"
         app:tint="@color/text_secondary"
+        android:alpha="0.52"
         android:contentDescription="Hapus dari antrean" />
 
 </LinearLayout>

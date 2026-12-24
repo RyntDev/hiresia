@@ -51,14 +51,23 @@ data class PlaybackState(
     val vuLeft: Float = 0.0f,
     val vuRight: Float = 0.0f,
     val isBitPerfect: Boolean = true,
+    val isActuallyBitPerfect: Boolean = false,
+    val isDspActive: Boolean = false,
+    val isResampling: Boolean = false,
+    val isDownQuantizing: Boolean = false,
+    val actualOutputBitDepth: Int = 32,
+    val actualOutputFormatCode: Int = 3,
+    val signalStatusBadge: String = "AAudio Float",
     val isHiResDriver: Boolean = true,
     val isUsbExclusive: Boolean = false,
-    val pipelineChain: String = "Source → Bit-Perfect → Hi-Res Direct → DAC",
+    val pipelineChain: String = "Source → 64-Bit Engine → AAudio (Android Audio) → Internal",
     val outputDeviceName: String = "Internal Audio",
     val outputRateStr: String = "44.1 kHz / 16-bit",
     val isShuffle: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
-    val dsdModeBadge: String = ""
+    val dsdModeBadge: String = "",
+    val isLiveStream: Boolean = false,
+    val isBufferingStream: Boolean = false
 )
 
 object AudioPlayerController {
@@ -68,6 +77,7 @@ object AudioPlayerController {
     private var tickerJob: Job? = null
     private var playbackJob: Job? = null
     private var routeDebounceJob: Job? = null
+    private var liveMetaJob: Job? = null
     private val pipelineMutex = Mutex()
 
     private val _playbackState = MutableStateFlow(PlaybackState())
@@ -89,6 +99,135 @@ object AudioPlayerController {
     val volumeDbText: StateFlow<String> = _volumeDbText.asStateFlow()
 
     private var currentReplayGainInfo: ReplayGainInfo = ReplayGainInfo()
+    @Volatile private var pendingGaplessTrack: AudioTrack? = null
+    @Volatile private var pendingGaplessDurationMs: Long = 0L
+
+    fun peekGaplessCandidate(): AudioTrack? = QueueManager.peekNextTrack()
+
+    fun canScheduleGaplessNow(): Boolean = (pendingGaplessTrack == null)
+
+    fun registerPendingGaplessTrack(track: AudioTrack, durationMs: Long) {
+        pendingGaplessTrack = track
+        pendingGaplessDurationMs = durationMs
+    }
+
+    fun clearPendingGaplessTrack() {
+        pendingGaplessTrack = null
+        pendingGaplessDurationMs = 0L
+        try { AudioUtilsJNI.AudioServer_cancelGaplessTransition() } catch (_: Exception) {}
+    }
+
+    private fun computeHonestSignalBadge(
+        isUsbExclusive: Boolean,
+        isActuallyBp: Boolean,
+        isDspActive: Boolean,
+        isResampling: Boolean,
+        isDownQuantizing: Boolean,
+        isDsd: Boolean,
+        dsdBadge: String
+    ): String {
+        if (isActuallyBp) {
+            return when {
+                isDsd && dsdBadge == "Native DSD" -> "✓ Native DSD"
+                isDsd && dsdBadge == "DoP" -> "✓ DoP DSD"
+                else -> "✓ Bit-Perfect"
+            }
+        }
+        return when {
+            isUsbExclusive && isDspActive -> "64-Bit DSP"
+            isUsbExclusive && isResampling -> "64-Bit Sinc"
+            isUsbExclusive && isDownQuantizing -> "64-Bit Dither"
+            isUsbExclusive -> "USB Direct"
+            isDspActive -> "64-Bit DSP"
+            isResampling -> "64-Bit Sinc"
+            else -> "AAudio Float"
+        }
+    }
+
+    fun refreshSignalPathState() {
+        val cur = _playbackState.value
+        val routing = getCurrentRouting()
+        val actuallyBp = try { AudioUtilsJNI.AudioServer_isActuallyBitPerfect() } catch (_: Exception) { false }
+        val dspActive = try { AudioUtilsJNI.AudioServer_isDspProcessingActive() } catch (_: Exception) { false }
+        val resamp = try { AudioUtilsJNI.AudioServer_isResamplingActive() } catch (_: Exception) { false }
+        val downQuant = try { AudioUtilsJNI.AudioServer_isDownQuantizing() } catch (_: Exception) { false }
+        val outBits = try { AudioUtilsJNI.AudioServer_getActualOutputBitDepth() } catch (_: Exception) { 32 }
+        val outFmt = try { AudioUtilsJNI.AudioServer_getActualOutputFormatCode() } catch (_: Exception) { 3 }
+        val isDsd = cur.currentTrack?.isDsd == true
+        val badge = computeHonestSignalBadge(
+            isUsbExclusive = routing.isUsbExclusive,
+            isActuallyBp = actuallyBp,
+            isDspActive = dspActive,
+            isResampling = resamp,
+            isDownQuantizing = downQuant,
+            isDsd = isDsd,
+            dsdBadge = cur.dsdModeBadge
+        )
+        if (cur.isActuallyBitPerfect != actuallyBp ||
+            cur.isDspActive != dspActive ||
+            cur.isResampling != resamp ||
+            cur.isDownQuantizing != downQuant ||
+            cur.actualOutputBitDepth != outBits ||
+            cur.actualOutputFormatCode != outFmt ||
+            cur.signalStatusBadge != badge ||
+            cur.pipelineChain != routing.pipelineChain
+        ) {
+            _playbackState.value = cur.copy(
+                isActuallyBitPerfect = actuallyBp,
+                isDspActive = dspActive,
+                isResampling = resamp,
+                isDownQuantizing = downQuant,
+                actualOutputBitDepth = outBits,
+                actualOutputFormatCode = outFmt,
+                signalStatusBadge = badge,
+                pipelineChain = routing.pipelineChain
+            )
+        }
+    }
+
+    /**
+     * Android 14+ (API 34+) OS-Level Bit-Perfect Mixer Bypass:
+     * Requests MIXER_BEHAVIOR_BIT_PERFECT on any supported USB / Hi-Res output route
+     * so Android AudioFlinger bypasses software mixing and sample-rate conversion natively.
+     */
+    private fun configureAndroid14BitPerfectMixer(sampleRate: Int, bitDepth: Int, enableBitPerfect: Boolean) {
+        if (Build.VERSION.SDK_INT < 34) return
+        val am = audioManager ?: return
+        try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val devices = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            for (dev in devices) {
+                val supported = am.getSupportedMixerAttributes(dev)
+                if (supported.isEmpty()) continue
+                if (!enableBitPerfect) {
+                    am.clearPreferredMixerAttributes(attrs, dev)
+                    continue
+                }
+                val preferredEnc = when {
+                    bitDepth >= 32 -> android.media.AudioFormat.ENCODING_PCM_32BIT
+                    bitDepth >= 24 -> android.media.AudioFormat.ENCODING_PCM_24BIT_PACKED
+                    else -> android.media.AudioFormat.ENCODING_PCM_16BIT
+                }
+                val exactMatch = supported.firstOrNull {
+                    it.mixerBehavior == android.media.AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
+                        it.format.sampleRate == sampleRate &&
+                        it.format.encoding == preferredEnc
+                } ?: supported.firstOrNull {
+                    it.mixerBehavior == android.media.AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
+                        it.format.sampleRate == sampleRate
+                }
+                if (exactMatch != null) {
+                    am.setPreferredMixerAttributes(attrs, dev, exactMatch)
+                    Log.i(TAG, "Android 14+ BIT_PERFECT mixer enabled on ${dev.productName} (${exactMatch.format.sampleRate} Hz, enc=${exactMatch.format.encoding})")
+                }
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "Android 14+ mixer attributes probe skipped: ${e.message}")
+        }
+    }
 
     private val playlist = mutableListOf<AudioTrack>()
     private var currentIndex = -1
@@ -296,46 +435,49 @@ object AudioPlayerController {
     }
 
     private fun inspectPcmTrackFormat(track: AudioTrack): AudioTrack {
-        var verifiedSampleRate = track.sampleRate
-        val verifiedChannels = track.channels
-        val verifiedBitDepth = track.bitDepth
-        var verifiedDuration = track.durationMs
+        if (AudioDecoder.isNetworkUrl(track.path)) {
+            return track
+        }
+        val detected = com.hiresia.audioplayer.repository.MediaRepository.inspectTrackAudioFormat(appContext, track)
+            ?: return track
 
-        if (!track.isDsd && (track.path.startsWith("content://") || java.io.File(track.path).exists())) {
-            val extractor = android.media.MediaExtractor()
-            try {
-                if (track.path.startsWith("content://")) {
-                    extractor.setDataSource(appContext, android.net.Uri.parse(track.path), null)
-                } else {
-                    extractor.setDataSource(track.path)
-                }
-                for (i in 0 until extractor.trackCount) {
-                    val fmt = extractor.getTrackFormat(i)
-                    val mime = fmt.getString(android.media.MediaFormat.KEY_MIME) ?: ""
-                    if (mime.startsWith("audio/")) {
-                        if (fmt.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE)) {
-                            val sr = fmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
-                            if (sr > 0) verifiedSampleRate = sr
-                        }
-                        if (fmt.containsKey(android.media.MediaFormat.KEY_DURATION)) {
-                            val dur = fmt.getLong(android.media.MediaFormat.KEY_DURATION) / 1000L
-                            if (dur > 0) verifiedDuration = dur
-                        }
-                        break
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Quick container inspection skipped: ${e.message}")
-            } finally {
-                try { extractor.release() } catch (ignored: Exception) {}
+        val verifiedFormat = detected.format.ifBlank { track.format }
+        val verifiedSampleRate = if (detected.sampleRate > 0) detected.sampleRate else track.sampleRate
+        val verifiedChannels = if (detected.channels in 1..8) detected.channels else track.channels
+        val verifiedBitDepth = if (detected.bitDepth > 0) detected.bitDepth else track.bitDepth
+        val verifiedDuration = if (detected.durationMs > 0) detected.durationMs else track.durationMs
+        val verifiedIsDsd = detected.isDsd
+        val verifiedDsdRate = if (verifiedIsDsd) detected.dsdRate else 0
+
+        if (track.id > 0L && (
+                verifiedFormat != track.format ||
+                verifiedSampleRate != track.sampleRate ||
+                verifiedBitDepth != track.bitDepth ||
+                verifiedChannels != track.channels
+            )
+        ) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    com.hiresia.audioplayer.database.HiresiaLibraryDatabase.getInstance(appContext)
+                        .updateSongFormatMetadata(
+                            track.id,
+                            verifiedFormat,
+                            verifiedSampleRate,
+                            verifiedBitDepth,
+                            verifiedChannels
+                        )
+                } catch (_: Exception) {}
             }
         }
 
         return track.copy(
+            format = verifiedFormat,
             sampleRate = verifiedSampleRate,
             channels = verifiedChannels,
             bitDepth = verifiedBitDepth,
-            durationMs = verifiedDuration
+            durationMs = verifiedDuration,
+            isDsd = verifiedIsDsd,
+            dsdRate = verifiedDsdRate
         )
     }
 
@@ -366,13 +508,19 @@ object AudioPlayerController {
 
     private fun executePlayTrack(track: AudioTrack) {
         track.lastTimePlayed = System.currentTimeMillis()
-        scope.launch(Dispatchers.IO) {
-            try {
-                com.hiresia.audioplayer.database.HiresiaLibraryDatabase.getInstance(appContext).recordTrackPlayed(track.id)
-            } catch (ignored: Exception) {}
+        if (track.id > 0L) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    com.hiresia.audioplayer.database.HiresiaLibraryDatabase.getInstance(appContext).recordTrackPlayed(track.id)
+                } catch (ignored: Exception) {}
+            }
         }
 
-        Log.i(TAG, "User requested playback for track: ${track.title} [currentIndex $currentIndex]")
+        val isNet = AudioDecoder.isNetworkUrl(track.path)
+        val isLive = AudioDecoder.isLiveNetworkStream(track)
+        liveMetaJob?.cancel()
+
+        Log.i(TAG, "User requested playback for track: ${track.title} [currentIndex $currentIndex, net=$isNet, live=$isLive]")
 
         val routing = getCurrentRouting()
         val isUsb = (routing.outputType == 0)
@@ -392,11 +540,17 @@ object AudioPlayerController {
             isHiResDriver = routing.isHiResDriver,
             isUsbExclusive = routing.isUsbExclusive,
             pipelineChain = routing.pipelineChain,
-            dsdModeBadge = dsdBadge
+            dsdModeBadge = dsdBadge,
+            isLiveStream = isLive,
+            isBufferingStream = isNet
         )
         updatePlaybackNotification(true, track)
+        if (isLive) {
+            startLiveMetadataPoller(track)
+        }
 
         // 2. Offload hardware & native preparation to IO dispatcher
+        clearPendingGaplessTrack()
         playbackJob?.cancel()
         playbackJob = scope.launch(Dispatchers.IO) {
             pipelineMutex.withLock {
@@ -413,7 +567,14 @@ object AudioPlayerController {
                 syncVolumeToNative()
 
                 val finalTrack = inspectPcmTrackFormat(track)
-                val rg = ReplayGainParser.parse(appContext, finalTrack.path, finalTrack.rawPath)
+                if (routing.outputType != 0) {
+                    configureAndroid14BitPerfectMixer(finalTrack.sampleRate, finalTrack.bitDepth, routing.isBitPerfect)
+                }
+                val rg = if (AudioDecoder.isNetworkUrl(finalTrack.path)) {
+                    ReplayGainInfo()
+                } else {
+                    ReplayGainParser.parse(appContext, finalTrack.path, finalTrack.rawPath)
+                }
                 currentReplayGainInfo = rg
 
                 val success = AudioUtilsJNI.AudioServer_preparePlayback(
@@ -436,15 +597,29 @@ object AudioPlayerController {
                         }
                     }
 
+                    // Sync actual active DSD mode (e.g., if Native DSD cleanly fell back to DoP / DSD->PCM)
+                    val actualDsdOption = when (AudioUtilsJNI.AudioServer_getDsdMode()) {
+                        0 -> com.hiresia.audioplayer.repository.DsdModeOption.DSD_TO_PCM
+                        2 -> com.hiresia.audioplayer.repository.DsdModeOption.NATIVE_DSD
+                        else -> com.hiresia.audioplayer.repository.DsdModeOption.DOP
+                    }
+                    val actualDsdBadge = computeDsdBadge(finalTrack.isDsd, actualDsdOption)
+
                     // Update actual hardware device rate string from AudioServer
                     val devRate = AudioUtilsJNI.AudioServer_getDeviceSampleRate()
-                    val actualRateStr = "${(if (devRate > 0) devRate else finalTrack.sampleRate) / 1000.0} kHz / ${finalTrack.bitDepth}-bit"
+                    val actualRateStr = if (finalTrack.isDsd) {
+                        computeRateString(finalTrack, actualDsdOption, actualDsdBadge)
+                    } else {
+                        "${(if (devRate > 0) devRate else finalTrack.sampleRate) / 1000.0} kHz / ${finalTrack.bitDepth}-bit"
+                    }
                     withContext(Dispatchers.Main) {
                         _playbackState.value = _playbackState.value.copy(
                             currentTrack = finalTrack,
                             totalDurationMs = finalTrack.durationMs,
-                            outputRateStr = actualRateStr
+                            outputRateStr = actualRateStr,
+                            dsdModeBadge = actualDsdBadge
                         )
+                        refreshSignalPathState()
                     }
                 } else if (!success) {
                     Log.e(TAG, "Native AudioServer_preparePlayback failed for ${track.title}")
@@ -473,7 +648,78 @@ object AudioPlayerController {
             currentTrack = updatedTrack,
             outputRateStr = rateStr
         )
+        refreshSignalPathState()
         Log.i(TAG, "Updated current track format dynamically: ${sampleRate} Hz, ${bitDepth}-bit, ${channels} ch")
+    }
+
+    fun updateCurrentTrackDuration(durationMs: Long) {
+        if (durationMs <= 0L) return
+        try {
+            AudioUtilsJNI.AudioServer_updateDuration(durationMs)
+        } catch (_: Exception) {}
+        val current = _playbackState.value.currentTrack ?: return
+        if (current.durationMs == durationMs && _playbackState.value.totalDurationMs == durationMs) return
+
+        val updatedTrack = current.copy(durationMs = durationMs)
+        if (currentIndex in playlist.indices) {
+            playlist[currentIndex] = updatedTrack
+        }
+        _playbackState.value = _playbackState.value.copy(
+            currentTrack = updatedTrack,
+            totalDurationMs = durationMs
+        )
+        Log.i(TAG, "Updated current track duration dynamically: ${durationMs} ms")
+    }
+
+    fun setStreamBuffering(buffering: Boolean) {
+        if (_playbackState.value.isBufferingStream != buffering) {
+            _playbackState.value = _playbackState.value.copy(isBufferingStream = buffering)
+        }
+    }
+
+    fun notifyStreamError(message: String) {
+        liveMetaJob?.cancel()
+        AudioDecoder.stop()
+        try { AudioUtilsJNI.AudioServer_pause() } catch (_: Exception) {}
+        _playbackState.value = _playbackState.value.copy(
+            isPlaying = false,
+            isBufferingStream = false
+        )
+        _routeNoticeEvent.tryEmit(message)
+    }
+
+    private fun startLiveMetadataPoller(track: AudioTrack) {
+        val station = com.hiresia.audioplayer.streaming.StreamingRepository.findStationByUrl(track.path) ?: return
+        if (station.nowPlayingApiUrl.isBlank()) return
+        liveMetaJob?.cancel()
+        liveMetaJob = scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                val cur = _playbackState.value.currentTrack
+                if (cur == null || cur.path != track.path) break
+                if (_playbackState.value.isPlaying) {
+                    val meta = com.hiresia.audioplayer.streaming.StreamingRepository.fetchNowPlayingMeta(station.nowPlayingApiUrl)
+                    if (meta != null && isActive) {
+                        val updatedArt = meta.coverUrl?.let { android.net.Uri.parse(it) } ?: cur.albumArtUri
+                        val displayTitle = "${meta.title} — ${meta.artist}"
+                        val updated = cur.copy(
+                            title = meta.title,
+                            artist = if (meta.artist.isNotBlank()) "${meta.artist} · ${station.name}" else station.name,
+                            albumArtUri = updatedArt
+                        )
+                        if (updated.title != cur.title || updated.artist != cur.artist) {
+                            withContext(Dispatchers.Main) {
+                                if (_playbackState.value.currentTrack?.path == track.path) {
+                                    _playbackState.value = _playbackState.value.copy(currentTrack = updated)
+                                    updatePlaybackNotification(_playbackState.value.isPlaying, updated)
+                                }
+                            }
+                            Log.d(TAG, "Live radio metadata updated: $displayTitle")
+                        }
+                    }
+                }
+                delay(15_000L)
+            }
+        }
     }
 
     fun togglePlayPause() {
@@ -520,6 +766,8 @@ object AudioPlayerController {
     }
 
     fun stop() {
+        liveMetaJob?.cancel()
+        clearPendingGaplessTrack()
         abandonAudioFocus()
         AudioDecoder.stop()
         scope.launch(Dispatchers.IO) {
@@ -527,6 +775,7 @@ object AudioPlayerController {
         }
         _playbackState.value = _playbackState.value.copy(
             isPlaying = false,
+            isBufferingStream = false,
             currentPositionMs = 0,
             vuLeft = 0f,
             vuRight = 0f
@@ -585,6 +834,8 @@ object AudioPlayerController {
     fun getCurrentIndex(): Int = currentIndex
 
     fun seekTo(positionMs: Long) {
+        if (_playbackState.value.isLiveStream) return
+        clearPendingGaplessTrack()
         AudioUtilsJNI.AudioServer_seek(positionMs)
         AudioDecoder.seekTo(positionMs)
         _playbackState.value = _playbackState.value.copy(currentPositionMs = positionMs)
@@ -885,7 +1136,7 @@ object AudioPlayerController {
             }
             com.hiresia.audioplayer.repository.EffectiveVolumeType.INTERNAL_SYSTEM -> {
                 if (isDsd && dsdBadge.isNotEmpty()) "$dsdBadge: $pct% (0 dB)"
-                else "Vol: $pct% (Bit-Perfect)"
+                else "Sys Vol: $pct% (0 dB DSP)"
             }
             com.hiresia.audioplayer.repository.EffectiveVolumeType.BIT_PERFECT_LOCKED -> {
                 if (isDsd && dsdBadge.isNotEmpty()) "$dsdBadge: 0.0 dB (Locked)"
@@ -925,6 +1176,7 @@ object AudioPlayerController {
             outputRateStr = rateStr
         )
         syncVolumeToNative()
+        refreshSignalPathState()
     }
 
     fun getHardwareVolumeDb(vol: Float = _volumeFraction.value): String {
@@ -1010,6 +1262,7 @@ object AudioPlayerController {
 
         Log.i(TAG, "reloadAudioPipeline(reason=$reason, autoResume=$autoResume, track=${capturedTrack?.title}, pos=${capturedPosMs}ms)")
 
+        clearPendingGaplessTrack()
         playbackJob?.cancel()
         playbackJob = scope.launch(Dispatchers.IO) {
             pipelineMutex.withLock {
@@ -1047,7 +1300,11 @@ object AudioPlayerController {
 
                 if (capturedTrack != null && isActive) {
                     val finalTrack = inspectPcmTrackFormat(capturedTrack)
-                    currentReplayGainInfo = ReplayGainParser.parse(appContext, finalTrack.path, finalTrack.rawPath)
+                    currentReplayGainInfo = if (AudioDecoder.isNetworkUrl(finalTrack.path)) {
+                        ReplayGainInfo()
+                    } else {
+                        ReplayGainParser.parse(appContext, finalTrack.path, finalTrack.rawPath)
+                    }
                     val prepared = AudioUtilsJNI.AudioServer_preparePlayback(
                         finalTrack.path,
                         finalTrack.sampleRate,
@@ -1093,6 +1350,7 @@ object AudioPlayerController {
                                         currentPositionMs = capturedPosMs,
                                         isPlaying = true
                                     )
+                                    refreshSignalPathState()
                                     updatePlaybackNotification(true, finalTrack)
                                 }
                             }
@@ -1105,12 +1363,16 @@ object AudioPlayerController {
                                     currentPositionMs = capturedPosMs,
                                     isPlaying = false
                                 )
+                                refreshSignalPathState()
                                 updatePlaybackNotification(false, finalTrack)
                             }
                         }
                     }
                 } else if (isActive) {
                     AudioUtilsJNI.AudioServer_refreshOutputRoute()
+                    withContext(Dispatchers.Main) {
+                        refreshSignalPathState()
+                    }
                 }
 
                 if (!emitNotice.isNullOrBlank()) {
@@ -1198,6 +1460,9 @@ object AudioPlayerController {
             AudioUtilsJNI.AudioServer_setOutputType(routing.outputType)
             AudioUtilsJNI.AudioServer_setBitPerfectWhenPossible(routing.isBitPerfect)
             syncVolumeToNative()
+            withContext(Dispatchers.Main) {
+                refreshSignalPathState()
+            }
         }
     }
 
@@ -1231,18 +1496,74 @@ object AudioPlayerController {
                     UsbAudioDeviceManager.handleNativeUsbError(wasPlaying)
                 }
 
+                if (AudioUtilsJNI.AudioServer_consumeGaplessTransitionCompleted()) {
+                    val nextT = pendingGaplessTrack
+                    val nextDur = pendingGaplessDurationMs
+                    pendingGaplessTrack = null
+                    pendingGaplessDurationMs = 0L
+                    if (nextT != null) {
+                        nextT.lastTimePlayed = System.currentTimeMillis()
+                        if (nextT.id > 0L) {
+                            scope.launch(Dispatchers.IO) {
+                                try {
+                                    com.hiresia.audioplayer.database.HiresiaLibraryDatabase.getInstance(appContext).recordTrackPlayed(nextT.id)
+                                } catch (_: Exception) {}
+                                try {
+                                    currentReplayGainInfo = ReplayGainParser.parse(appContext, nextT.path, nextT.rawPath)
+                                    applyReplayGainSettings()
+                                } catch (_: Exception) {}
+                            }
+                        }
+                        withContext(Dispatchers.Main) {
+                            QueueManager.commitGaplessAdvance(nextT)
+                            val updatedDur = if (nextDur > 0L) nextDur else nextT.durationMs
+                            val displayTrack = nextT.copy(durationMs = updatedDur)
+                            _playbackState.value = _playbackState.value.copy(
+                                currentTrack = displayTrack,
+                                currentPositionMs = 0L,
+                                totalDurationMs = updatedDur,
+                                isPlaying = true
+                            )
+                            updatePlaybackNotification(true, displayTrack)
+                        }
+                        Log.i(TAG, "UI & Queue synced seamlessly on TRUE GAPLESS boundary: ${nextT.title}")
+                    }
+                }
+
                 val curState = _playbackState.value
                 if (curState.isPlaying) {
                     val pos = AudioUtilsJNI.AudioServer_getCurrentPosition()
                     val total = AudioUtilsJNI.AudioServer_getTotalLengthMillisecondsOfCurrentTrack()
                     val vuL = AudioUtilsJNI.AudioServer_getCurrentLeftVolumePostAll()
                     val vuR = AudioUtilsJNI.AudioServer_getCurrentRightVolumePostAll()
+                    val actuallyBp = AudioUtilsJNI.AudioServer_isActuallyBitPerfect()
+                    val dspActive = AudioUtilsJNI.AudioServer_isDspProcessingActive()
+                    val resamp = AudioUtilsJNI.AudioServer_isResamplingActive()
+                    val downQuant = AudioUtilsJNI.AudioServer_isDownQuantizing()
+                    val outBits = AudioUtilsJNI.AudioServer_getActualOutputBitDepth()
+                    val outFmt = AudioUtilsJNI.AudioServer_getActualOutputFormatCode()
+                    val badge = computeHonestSignalBadge(
+                        isUsbExclusive = curState.isUsbExclusive,
+                        isActuallyBp = actuallyBp,
+                        isDspActive = dspActive,
+                        isResampling = resamp,
+                        isDownQuantizing = downQuant,
+                        isDsd = curState.currentTrack?.isDsd == true,
+                        dsdBadge = curState.dsdModeBadge
+                    )
 
                     _playbackState.value = curState.copy(
                         currentPositionMs = pos,
                         totalDurationMs = if (total > 0) total else curState.totalDurationMs,
                         vuLeft = vuL,
-                        vuRight = vuR
+                        vuRight = vuR,
+                        isActuallyBitPerfect = actuallyBp,
+                        isDspActive = dspActive,
+                        isResampling = resamp,
+                        isDownQuantizing = downQuant,
+                        actualOutputBitDepth = outBits,
+                        actualOutputFormatCode = outFmt,
+                        signalStatusBadge = badge
                     )
                     delay(50)
                 } else {

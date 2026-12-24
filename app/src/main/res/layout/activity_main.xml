@@ -41,13 +41,13 @@
                     android:paddingTop="18dp"
                     android:paddingBottom="104dp">
 
-                    <!-- Header: Greeting + Beranda + Circular Settings Button -->
+                    <!-- Header: Clean Title + Gear Settings Icon -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="18dp">
+                        android:layout_marginBottom="16dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -55,14 +55,15 @@
                             android:layout_weight="1"
                             android:orientation="vertical">
 
+                            <!-- Hidden greeting preserved for binding compatibility -->
                             <TextView
                                 android:id="@+id/tvHomeGreeting"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:visibility="gone"
                                 android:text="Selamat malam"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="13sp"
-                                android:fontFamily="sans-serif-medium" />
+                                android:textSize="12sp" />
 
                             <TextView
                                 android:id="@+id/tvHeaderPlaylist"
@@ -70,24 +71,24 @@
                                 android:layout_height="wrap_content"
                                 android:text="Beranda"
                                 android:textColor="@color/text_primary"
-                                android:textSize="30sp"
-                                android:fontFamily="sans-serif-black"
-                                android:layout_marginTop="-2dp" />
+                                android:textSize="28sp"
+                                android:letterSpacing="-0.02"
+                                android:fontFamily="sans-serif-bold" />
 
                         </LinearLayout>
 
                         <FrameLayout
                             android:id="@+id/layoutHomeSettingsCircle"
-                            android:layout_width="46dp"
-                            android:layout_height="46dp"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
                             android:background="@drawable/bg_circle_lime">
 
                             <ImageButton
                                 android:id="@+id/btnHomeSettings"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:src="@drawable/ic_sun_theme"
-                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:src="@drawable/ic_settings_gear"
+                                android:background="@drawable/ripple_circle"
                                 android:scaleType="centerInside"
                                 app:tint="@color/text_primary"
                                 android:contentDescription="Pengaturan" />
@@ -96,22 +97,22 @@
 
                     </LinearLayout>
 
-                    <!-- HERO CARD: Crystal-Clear Song Cover Background + Auto/Manual 7s Slide -->
+                    <!-- HERO CARD: Editorial Artwork Showcase (Title & controls docked cleanly on bottom scrim) -->
                     <androidx.cardview.widget.CardView
                         android:id="@+id/cardHomeHeroMix"
                         android:layout_width="match_parent"
-                        android:layout_height="192dp"
-                        app:cardCornerRadius="26dp"
+                        android:layout_height="196dp"
+                        app:cardCornerRadius="18dp"
                         app:cardElevation="0dp"
                         app:cardBackgroundColor="#1A3222"
-                        android:layout_marginBottom="14dp">
+                        android:layout_marginBottom="12dp">
 
                         <FrameLayout
                             android:id="@+id/layoutHeroMixInner"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent">
 
-                            <!-- 100% Clear Song Cover Art Background -->
+                            <!-- Clear Song Cover Art Background -->
                             <ImageView
                                 android:id="@+id/ivHeroMixBgCover"
                                 android:layout_width="match_parent"
@@ -119,7 +120,7 @@
                                 android:scaleType="centerCrop"
                                 android:alpha="1.0" />
 
-                            <!-- Subtle Edge-Only Gradient Vignette at Corners/Bottom -->
+                            <!-- Smooth Bottom-Heavy Gradient Scrim so title never clashes with bright cover art -->
                             <View
                                 android:id="@+id/viewHeroMixScrim"
                                 android:layout_width="match_parent"
@@ -133,16 +134,16 @@
                                 android:layout_height="0dp"
                                 android:visibility="gone" />
 
-                            <!-- Song Title, Artist & Action Buttons -->
+                            <!-- Docked Bottom Info + Compact Action Row -->
                             <LinearLayout
                                 android:id="@+id/layoutHeroMixTextContent"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:orientation="vertical"
-                                android:paddingStart="20dp"
-                                android:paddingEnd="20dp"
-                                android:paddingTop="18dp"
-                                android:paddingBottom="18dp">
+                                android:paddingStart="18dp"
+                                android:paddingEnd="18dp"
+                                android:paddingTop="16dp"
+                                android:paddingBottom="16dp">
 
                                 <TextView
                                     android:id="@+id/tvHeroMixBadge"
@@ -150,66 +151,59 @@
                                     android:layout_height="0dp"
                                     android:visibility="gone" />
 
+                                <View
+                                    android:layout_width="0dp"
+                                    android:layout_height="0dp"
+                                    android:layout_weight="1" />
+
                                 <TextView
                                     android:id="@+id/tvHeroMixTitle"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:text="Pilih Lagu"
                                     android:textColor="#FFFFFF"
-                                    android:textSize="23sp"
-                                    android:maxLines="2"
+                                    android:textSize="21sp"
+                                    android:maxLines="1"
                                     android:ellipsize="end"
-                                    android:shadowColor="#99000000"
-                                    android:shadowDx="0"
-                                    android:shadowDy="2"
-                                    android:shadowRadius="6"
-                                    android:lineSpacingMultiplier="0.96"
-                                    android:fontFamily="sans-serif-black" />
+                                    android:letterSpacing="-0.015"
+                                    android:fontFamily="sans-serif-bold" />
 
                                 <TextView
                                     android:id="@+id/tvHeroMixArtists"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:text="Artis"
-                                    android:textColor="#F0F4EF"
-                                    android:textSize="13sp"
+                                    android:textColor="#D9F0F4EF"
+                                    android:textSize="12.5sp"
                                     android:maxLines="1"
                                     android:ellipsize="end"
-                                    android:shadowColor="#99000000"
-                                    android:shadowDx="0"
-                                    android:shadowDy="1"
-                                    android:shadowRadius="4"
                                     android:fontFamily="sans-serif-medium"
-                                    android:layout_marginTop="4dp" />
-
-                                <View
-                                    android:layout_width="0dp"
-                                    android:layout_height="0dp"
-                                    android:layout_weight="1" />
+                                    android:layout_marginTop="2dp" />
 
                                 <LinearLayout
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:orientation="horizontal"
-                                    android:gravity="center_vertical">
+                                    android:gravity="center_vertical"
+                                    android:layout_marginTop="12dp">
 
                                     <LinearLayout
                                         android:id="@+id/btnHeroMixPlay"
                                         android:layout_width="wrap_content"
-                                        android:layout_height="42dp"
+                                        android:layout_height="36dp"
                                         android:background="@drawable/bg_pill_lime"
                                         android:gravity="center"
                                         android:orientation="horizontal"
-                                        android:paddingStart="18dp"
-                                        android:paddingEnd="20dp"
+                                        android:paddingStart="16dp"
+                                        android:paddingEnd="18dp"
                                         android:clickable="true"
                                         android:focusable="true"
-                                        android:foreground="?attr/selectableItemBackground">
+                                        android:foreground="@drawable/ripple_pill">
 
                                         <ImageView
                                             android:id="@+id/ivHeroMixPlayIcon"
-                                            android:layout_width="14dp"
-                                            android:layout_height="14dp"
+                                            android:layout_width="13dp"
+                                            android:layout_height="13dp"
                                             android:src="@drawable/ic_play_black"
                                             app:tint="#142318" />
 
@@ -219,26 +213,26 @@
                                             android:layout_height="wrap_content"
                                             android:text="Putar"
                                             android:textColor="#142318"
-                                            android:textSize="14sp"
+                                            android:textSize="13sp"
                                             android:fontFamily="sans-serif-bold"
-                                            android:layout_marginStart="8dp" />
+                                            android:layout_marginStart="7dp" />
 
                                     </LinearLayout>
 
                                     <FrameLayout
                                         android:id="@+id/btnHeroMixShuffle"
-                                        android:layout_width="42dp"
-                                        android:layout_height="42dp"
-                                        android:layout_marginStart="10dp"
+                                        android:layout_width="36dp"
+                                        android:layout_height="36dp"
+                                        android:layout_marginStart="8dp"
                                         android:background="@drawable/bg_circle_lime"
                                         android:clickable="true"
                                         android:focusable="true"
-                                        android:foreground="?attr/selectableItemBackground">
+                                        android:foreground="@drawable/ripple_circle">
 
                                         <ImageView
                                             android:id="@+id/ivHeroMixShuffleIcon"
-                                            android:layout_width="18dp"
-                                            android:layout_height="18dp"
+                                            android:layout_width="16dp"
+                                            android:layout_height="16dp"
                                             android:layout_gravity="center"
                                             android:src="@drawable/ic_shuffle_small"
                                             app:tint="#F6F7E8" />
@@ -253,94 +247,193 @@
 
                     </androidx.cardview.widget.CardView>
 
-                    <!-- BANNER CARD: Lagu Disukai -->
-                    <FrameLayout
-                        android:id="@+id/cardQuickDisukai"
+                    <!-- 2-COLUMN COMPACT QUICK TILES (Spotify-style, Zero Border, Unified Obsidian Palette) -->
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="82dp"
-                        android:layout_marginBottom="24dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground">
+                        android:layout_height="64dp"
+                        android:orientation="horizontal"
+                        android:baselineAligned="false"
+                        android:layout_marginBottom="24dp">
 
-                        <com.hiresia.audioplayer.ui.views.HomeDisukaiBannerBgView
-                            android:id="@+id/viewDisukaiBannerBg"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
+                        <!-- Tile 1: Liked Songs -->
+                        <FrameLayout
+                            android:id="@+id/cardQuickDisukai"
+                            android:layout_width="0dp"
                             android:layout_height="match_parent"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="16dp">
+                            android:layout_weight="1"
+                            android:layout_marginEnd="5dp"
+                            android:background="@drawable/bg_streaming_banner"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="@drawable/ripple_card_14">
 
-                            <FrameLayout
-                                android:id="@+id/layoutQuickDisukaiIcon"
-                                android:layout_width="50dp"
-                                android:layout_height="50dp"
-                                android:background="@drawable/bg_icon_square_zest">
-
-                                <ImageView
-                                    android:id="@+id/ivQuickDisukaiIcon"
-                                    android:layout_width="22dp"
-                                    android:layout_height="22dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_card_heart" />
-
-                            </FrameLayout>
+                            <!-- Hidden legacy coral wave view kept for compatibility -->
+                            <com.hiresia.audioplayer.ui.views.HomeDisukaiBannerBgView
+                                android:id="@+id/viewDisukaiBannerBg"
+                                android:layout_width="0dp"
+                                android:layout_height="0dp"
+                                android:visibility="gone" />
 
                             <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical"
-                                android:layout_marginStart="14dp"
-                                android:layout_marginEnd="10dp">
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp">
 
-                                <TextView
-                                    android:id="@+id/tvQuickDisukaiTitle"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Lagu Disukai"
-                                    android:textColor="#182018"
-                                    android:textSize="17sp"
-                                    android:fontFamily="sans-serif-black" />
+                                <FrameLayout
+                                    android:id="@+id/layoutQuickDisukaiIcon"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_circle_lime">
 
-                                <TextView
-                                    android:id="@+id/tvQuickDisukaiSub"
-                                    android:layout_width="wrap_content"
+                                    <ImageView
+                                        android:id="@+id/ivQuickDisukaiIcon"
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp"
+                                        android:layout_gravity="center"
+                                        android:src="@drawable/ic_card_heart" />
+
+                                </FrameLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:text="Semua favoritmu di satu tempat"
-                                    android:textColor="#2A221C"
-                                    android:textSize="12.5sp"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:maxLines="2" />
+                                    android:layout_weight="1"
+                                    android:orientation="vertical"
+                                    android:layout_marginStart="10dp">
+
+                                    <TextView
+                                        android:id="@+id/tvQuickDisukaiTitle"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:text="Lagu Disukai"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="14sp"
+                                        android:singleLine="true"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-bold" />
+
+                                    <TextView
+                                        android:id="@+id/tvQuickDisukaiSub"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:text="0 lagu"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="11.5sp"
+                                        android:singleLine="true"
+                                        android:ellipsize="end"
+                                        android:layout_marginTop="1dp" />
+
+                                </LinearLayout>
+
+                                <!-- Legacy play button hidden for clean compact tile -->
+                                <FrameLayout
+                                    android:id="@+id/btnQuickDisukaiPlay"
+                                    android:layout_width="0dp"
+                                    android:layout_height="0dp"
+                                    android:visibility="gone">
+
+                                    <ImageView
+                                        android:id="@+id/ivQuickDisukaiPlayIcon"
+                                        android:layout_width="0dp"
+                                        android:layout_height="0dp"
+                                        android:src="@drawable/ic_play_black" />
+
+                                </FrameLayout>
 
                             </LinearLayout>
 
-                            <FrameLayout
-                                android:id="@+id/btnQuickDisukaiPlay"
-                                android:layout_width="44dp"
-                                android:layout_height="44dp"
-                                android:background="@drawable/bg_circle_lime"
-                                android:clickable="true"
-                                android:focusable="true">
+                        </FrameLayout>
 
-                                <ImageView
-                                    android:id="@+id/ivQuickDisukaiPlayIcon"
-                                    android:layout_width="14dp"
-                                    android:layout_height="14dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_play_black"
-                                    app:tint="#F6F7E8" />
+                        <!-- Tile 2: Stream -->
+                        <FrameLayout
+                            android:id="@+id/cardQuickStreaming"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:layout_marginStart="5dp"
+                            android:background="@drawable/bg_streaming_banner"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="@drawable/ripple_card_14">
 
-                            </FrameLayout>
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp">
 
-                        </LinearLayout>
+                                <FrameLayout
+                                    android:id="@+id/layoutQuickStreamingIcon"
+                                    android:layout_width="38dp"
+                                    android:layout_height="38dp"
+                                    android:background="@drawable/bg_circle_lime">
 
-                    </FrameLayout>
+                                    <ImageView
+                                        android:id="@+id/ivQuickStreamingIcon"
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp"
+                                        android:layout_gravity="center"
+                                        android:src="@drawable/ic_streaming_wave"
+                                        app:tint="@color/on_accent" />
+
+                                </FrameLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical"
+                                    android:layout_marginStart="10dp">
+
+                                    <TextView
+                                        android:id="@+id/tvQuickStreamingTitle"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:text="Stream"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="14sp"
+                                        android:singleLine="true"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-bold" />
+
+                                    <TextView
+                                        android:id="@+id/tvQuickStreamingSub"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:text="FLAC · Radio"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="11.5sp"
+                                        android:singleLine="true"
+                                        android:ellipsize="end"
+                                        android:layout_marginTop="1dp" />
+
+                                </LinearLayout>
+
+                                <!-- Legacy play button hidden for clean compact tile -->
+                                <FrameLayout
+                                    android:id="@+id/btnQuickStreamingPlay"
+                                    android:layout_width="0dp"
+                                    android:layout_height="0dp"
+                                    android:visibility="gone">
+
+                                    <ImageView
+                                        android:id="@+id/ivQuickStreamingPlayIcon"
+                                        android:layout_width="0dp"
+                                        android:layout_height="0dp"
+                                        android:src="@drawable/ic_play_black" />
+
+                                </FrameLayout>
+
+                            </LinearLayout>
+
+                        </FrameLayout>
+
+                    </LinearLayout>
 
                     <!-- SECTION 1: Terakhir diputar -->
                     <LinearLayout
@@ -357,8 +450,8 @@
                             android:layout_weight="1"
                             android:text="Terakhir diputar"
                             android:textColor="@color/text_primary"
-                            android:textSize="19sp"
-                            android:fontFamily="sans-serif-black" />
+                            android:textSize="18.5sp"
+                            android:fontFamily="sans-serif-bold" />
 
                         <LinearLayout
                             android:id="@+id/cardQuickTerakhir"
@@ -415,8 +508,8 @@
                             android:layout_weight="1"
                             android:text="Album"
                             android:textColor="@color/text_primary"
-                            android:textSize="19sp"
-                            android:fontFamily="sans-serif-black" />
+                            android:textSize="18.5sp"
+                            android:fontFamily="sans-serif-bold" />
 
                         <LinearLayout
                             android:id="@+id/cardQuickAlbum"
@@ -473,8 +566,8 @@
                             android:layout_weight="1"
                             android:text="Artis"
                             android:textColor="@color/text_primary"
-                            android:textSize="19sp"
-                            android:fontFamily="sans-serif-black" />
+                            android:textSize="18.5sp"
+                            android:fontFamily="sans-serif-bold" />
 
                         <LinearLayout
                             android:id="@+id/cardQuickArtis"
@@ -516,13 +609,13 @@
                         android:overScrollMode="never"
                         android:layout_marginBottom="24dp" />
 
-                    <!-- SECTION 4: Playlist + [+ Baru] -->
+                    <!-- SECTION 4: Playlist + Clean Text Action -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="12dp">
+                        android:layout_marginBottom="10dp">
 
                         <TextView
                             android:id="@+id/tvHomeSectionPlaylist"
@@ -531,49 +624,53 @@
                             android:layout_weight="1"
                             android:text="Playlist"
                             android:textColor="@color/text_primary"
-                            android:textSize="19sp"
-                            android:fontFamily="sans-serif-black" />
+                            android:textSize="18.5sp"
+                            android:fontFamily="sans-serif-bold" />
 
                         <TextView
                             android:id="@+id/btnHomeNewPlaylist"
                             android:layout_width="wrap_content"
-                            android:layout_height="36dp"
-                            android:background="@drawable/bg_pill_lime"
+                            android:layout_height="34dp"
+                            android:background="@drawable/ripple_pill"
                             android:gravity="center"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="16dp"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="6dp"
                             android:text="+ Baru"
-                            android:textColor="@color/on_accent"
-                            android:textSize="13sp"
-                            android:fontFamily="sans-serif-bold"
+                            android:textColor="@color/lime_primary"
+                            android:textSize="13.5sp"
+                            android:fontFamily="sans-serif-medium"
                             android:clickable="true"
                             android:focusable="true" />
 
                     </LinearLayout>
 
-                    <!-- 1. Dashed Empty State (PDF Page 1) -->
+                    <!-- 1. Borderless Minimal Empty State (Zero dashed AI-slop box) -->
                     <LinearLayout
                         android:id="@+id/layoutPlaylistEmpty"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_home_dashed_playlist"
+                        android:background="@drawable/bg_card_dark_item"
+                        android:foreground="@drawable/ripple_card_12"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="18dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="13dp"
+                        android:paddingBottom="13dp"
                         android:clickable="true"
                         android:focusable="true"
                         android:visibility="visible">
 
                         <FrameLayout
                             android:id="@+id/layoutEmptyPlaylistPlusCircle"
-                            android:layout_width="46dp"
-                            android:layout_height="46dp"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
                             android:background="@drawable/bg_circle_lime">
 
                             <ImageView
                                 android:id="@+id/ivEmptyPlaylistPlus"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_add_small"
                                 app:tint="@color/text_primary" />
@@ -585,24 +682,25 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="vertical"
-                            android:layout_marginStart="14dp">
+                            android:layout_marginStart="12dp">
 
                             <TextView
                                 android:id="@+id/tvEmptyPlaylistTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="Belum ada playlist"
-                                android:textColor="@color/text_primary"
-                                android:textSize="16sp"
-                                android:fontFamily="sans-serif-bold" />
+                                android:textColor="@color/text_secondary"
+                                android:textSize="14sp"
+                                android:fontFamily="sans-serif-medium" />
 
                             <TextView
                                 android:id="@+id/tvEmptyPlaylistSub"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:visibility="gone"
                                 android:text="Buat playlist pertamamu dari lagu di pustaka."
                                 android:textColor="@color/text_secondary"
-                                android:textSize="12.5sp"
+                                android:textSize="12sp"
                                 android:layout_marginTop="2dp" />
 
                         </LinearLayout>
@@ -654,7 +752,7 @@
                 android:background="@color/bg_dark"
                 android:visibility="gone">
 
-                <!-- Top Navigation Bar (< and ⋮) -->
+                <!-- Top Navigation Bar (< and â‹®) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -669,7 +767,7 @@
                         android:id="@+id/btnBackPlaylistDetail"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:src="@drawable/ic_chevron_right"
                         android:rotation="180"
                         app:tint="@color/text_primary"
@@ -684,7 +782,7 @@
                         android:id="@+id/btnPlaylistDetailMenu"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:src="@android:drawable/ic_menu_more"
                         app:tint="@color/text_primary"
                         android:contentDescription="Menu Playlist" />
@@ -708,7 +806,7 @@
                         app:cardCornerRadius="16dp"
                         app:cardElevation="0dp"
                         app:cardBackgroundColor="@color/surface_card"
-                        android:foreground="?attr/selectableItemBackground">
+                        android:foreground="@drawable/ripple_card_16">
 
                         <ImageView
                             android:id="@+id/ivPlaylistDetailCover"
@@ -740,7 +838,7 @@
                             android:id="@+id/tvPlaylistDetailStats"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="6 lagu · 22 menit"
+                            android:text="6 lagu Â· 22 menit"
                             android:textColor="@color/text_secondary"
                             android:textSize="14sp"
                             android:layout_marginTop="6dp" />
@@ -772,6 +870,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="40dp"
                             android:background="@drawable/bg_pill_lime"
+                            android:foreground="@drawable/ripple_pill"
                             android:text="Putar"
                             android:drawableStart="@drawable/ic_play_small"
                             android:drawablePadding="6dp"
@@ -795,6 +894,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="40dp"
                             android:background="@drawable/bg_pill_dark"
+                            android:foreground="@drawable/ripple_pill"
                             android:text="Acak"
                             android:drawableStart="@drawable/ic_shuffle_small"
                             android:drawablePadding="6dp"
@@ -818,6 +918,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="40dp"
                             android:background="@drawable/bg_pill_dark"
+                            android:foreground="@drawable/ripple_pill"
                             android:text="Tambah lagu"
                             android:drawableStart="@drawable/ic_add_small"
                             android:drawablePadding="6dp"
@@ -859,22 +960,22 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <!-- Top Header: < Antrean | Hapus semua -->
+                <!-- Top Header: < Antrean | + | Hapus semua -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
                     android:paddingStart="16dp"
-                    android:paddingEnd="20dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="16dp"
-                    android:paddingBottom="12dp">
+                    android:paddingBottom="10dp">
 
                     <ImageButton
                         android:id="@+id/btnBackQueue"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:src="@drawable/ic_chevron_right"
                         android:rotation="180"
                         app:tint="@color/text_primary"
@@ -890,6 +991,16 @@
                         android:fontFamily="sans-serif-bold"
                         android:layout_marginStart="8dp" />
 
+                    <ImageButton
+                        android:id="@+id/btnHeaderAddQueue"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="@drawable/ripple_circle"
+                        android:src="@drawable/ic_add_small"
+                        app:tint="@color/text_primary"
+                        android:layout_marginEnd="4dp"
+                        android:contentDescription="Tambah antrean" />
+
                     <TextView
                         android:id="@+id/btnClearAllQueue"
                         android:layout_width="wrap_content"
@@ -898,8 +1009,11 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp"
                         android:fontFamily="sans-serif-medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:padding="8dp" />
+                        android:background="@drawable/ripple_pill"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp" />
 
                 </LinearLayout>
 
@@ -945,14 +1059,14 @@
 
                     </LinearLayout>
 
-                    <!-- POPULATED QUEUE CONTENT (Page 4) -->
+                    <!-- POPULATED QUEUE CONTENT (Flat, unobstructed list) -->
                     <androidx.core.widget.NestedScrollView
                         android:id="@+id/scrollQueueContent"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:fillViewport="true"
                         android:clipToPadding="false"
-                        android:paddingBottom="96dp">
+                        android:paddingBottom="24dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -967,14 +1081,14 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="SEDANG DIPUTAR"
-                                android:textColor="@color/lime_primary"
-                                android:textSize="12sp"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11.5sp"
                                 android:fontFamily="sans-serif-bold"
-                                android:letterSpacing="0.05"
-                                android:layout_marginTop="8dp"
+                                android:letterSpacing="0.06"
+                                android:layout_marginTop="6dp"
                                 android:layout_marginBottom="10dp" />
 
-                            <!-- Current Playing Card -->
+                            <!-- Tonal Dark Current Playing Row (No blinding solid-cream block) -->
                             <LinearLayout
                                 android:id="@+id/cardNowPlayingQueue"
                                 android:layout_width="match_parent"
@@ -982,22 +1096,35 @@
                                 android:orientation="horizontal"
                                 android:gravity="center_vertical"
                                 android:background="@drawable/bg_card_dark_item"
-                                android:padding="12dp"
-                                android:layout_marginBottom="20dp">
+                                android:foreground="@drawable/ripple_card_12"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="14dp"
+                                android:paddingTop="11dp"
+                                android:paddingBottom="11dp"
+                                android:layout_marginBottom="22dp">
 
-                                <ImageView
-                                    android:id="@+id/ivQueueNowPlayingThumb"
-                                    android:layout_width="48dp"
-                                    android:layout_height="48dp"
-                                    android:scaleType="centerCrop" />
+                                <androidx.cardview.widget.CardView
+                                    android:layout_width="46dp"
+                                    android:layout_height="46dp"
+                                    app:cardCornerRadius="8dp"
+                                    app:cardElevation="0dp"
+                                    app:cardBackgroundColor="@color/surface_card">
+
+                                    <ImageView
+                                        android:id="@+id/ivQueueNowPlayingThumb"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="match_parent"
+                                        android:scaleType="centerCrop" />
+
+                                </androidx.cardview.widget.CardView>
 
                                 <LinearLayout
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
                                     android:orientation="vertical"
-                                    android:layout_marginStart="14dp"
-                                    android:layout_marginEnd="8dp">
+                                    android:layout_marginStart="12dp"
+                                    android:layout_marginEnd="10dp">
 
                                     <com.hiresia.audioplayer.ui.MarqueeTextView
                                         android:id="@+id/tvQueueNowPlayingTitle"
@@ -1018,15 +1145,22 @@
                                         android:id="@+id/tvQueueNowPlayingSubtitle"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="Nara Vale · dari Playlist A"
+                                        android:text="Nara Vale · Playlist A"
                                         android:textColor="@color/text_secondary"
                                         android:textSize="12sp"
-                                        android:fontFamily="sans-serif-medium"
+                                        android:fontFamily="sans-serif"
                                         android:layout_marginTop="2dp"
                                         android:singleLine="true"
                                         android:ellipsize="end" />
 
                                 </LinearLayout>
+
+                                <ImageView
+                                    android:id="@+id/ivQueueNowPlayingDot"
+                                    android:layout_width="7dp"
+                                    android:layout_height="7dp"
+                                    android:src="@drawable/bg_signal_dot"
+                                    app:tint="@color/lime_primary" />
 
                             </LinearLayout>
 
@@ -1036,11 +1170,11 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="BERIKUTNYA"
-                                android:textColor="@color/lime_primary"
-                                android:textSize="12sp"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11.5sp"
                                 android:fontFamily="sans-serif-bold"
-                                android:letterSpacing="0.05"
-                                android:layout_marginBottom="12dp" />
+                                android:letterSpacing="0.06"
+                                android:layout_marginBottom="8dp" />
 
                             <!-- RecyclerView for Queue Groups -->
                             <androidx.recyclerview.widget.RecyclerView
@@ -1053,40 +1187,20 @@
 
                     </androidx.core.widget.NestedScrollView>
 
-                    <!-- Bottom Fixed Action Bar: [+ Tambah antrean] -->
+                    <!-- Legacy bottom floating pill hidden (Add button moved cleanly to Queue header) -->
                     <LinearLayout
                         android:id="@+id/layoutQueueBottomActions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_gravity="bottom"
-                        android:orientation="horizontal"
-                        android:baselineAligned="false"
-                        android:gravity="center_vertical"
-                        android:paddingStart="20dp"
-                        android:paddingEnd="20dp"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="16dp">
+                        android:visibility="gone"
+                        android:orientation="horizontal">
 
                         <androidx.appcompat.widget.AppCompatButton
                             android:id="@+id/btnBottomAddQueue"
                             android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:background="@drawable/bg_pill_lime"
-                            android:text="+ Tambah antrean"
-                            android:textColor="@color/on_accent"
-                            android:textSize="15sp"
-                            android:fontFamily="sans-serif-bold"
-                            android:textAllCaps="false"
-                            android:gravity="center"
-                            android:singleLine="true"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="16dp"
-                            android:minHeight="0dp"
-                            android:minWidth="0dp"
-                            android:includeFontPadding="false"
-                            android:stateListAnimator="@null" />
+                            android:layout_height="44dp"
+                            android:text="+ Tambah antrean" />
 
                     </LinearLayout>
 
@@ -1120,7 +1234,7 @@
                         android:id="@+id/btnBackDisukai"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:src="@drawable/ic_chevron_right"
                         android:rotation="180"
                         app:tint="@color/text_primary"
@@ -1172,6 +1286,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="42dp"
                             android:background="@drawable/bg_pill_lime"
+                            android:foreground="@drawable/ripple_pill"
                             android:text="Putar"
                             android:drawableStart="@drawable/ic_play_small"
                             android:drawablePadding="6dp"
@@ -1195,6 +1310,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="42dp"
                             android:background="@drawable/bg_pill_dark"
+                            android:foreground="@drawable/ripple_pill"
                             android:text="Tambah ke antrean"
                             android:drawableStart="@drawable/ic_add_small"
                             android:drawablePadding="6dp"
@@ -1295,7 +1411,7 @@
                         android:id="@+id/btnBackTerakhir"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:src="@drawable/ic_chevron_right"
                         android:rotation="180"
                         app:tint="@color/text_primary"
@@ -1319,8 +1435,11 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp"
                         android:fontFamily="sans-serif-medium"
-                        android:background="?attr/selectableItemBackground"
-                        android:padding="8dp" />
+                        android:background="@drawable/ripple_pill"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp" />
 
                 </LinearLayout>
 
@@ -1402,7 +1521,7 @@
                         android:id="@+id/btnBackNewPlaylist"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:src="@drawable/ic_chevron_right"
                         android:rotation="180"
                         app:tint="@color/text_primary"
@@ -1490,7 +1609,7 @@
                             android:paddingEnd="16dp"
                             android:paddingTop="14dp"
                             android:paddingBottom="14dp"
-                            android:foreground="?attr/selectableItemBackground"
+                            android:foreground="@drawable/ripple_card_10"
                             android:layout_marginBottom="32dp">
 
                             <ImageView
@@ -1544,6 +1663,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="52dp"
                             android:background="@drawable/bg_pill_lime"
+                            android:foreground="@drawable/ripple_pill"
                             android:text="Buat playlist"
                             android:textColor="@color/on_accent"
                             android:textSize="15sp"
@@ -1561,6 +1681,19 @@
                 </ScrollView>
 
             </LinearLayout>
+
+            <!-- 1G & 1H. Modular Spotify-Style Streaming Tab & Album Detail (v1.1.5) -->
+            <include
+                android:id="@+id/streamingTab"
+                layout="@layout/layout_streaming_tab"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <include
+                android:id="@+id/streamAlbumDetail"
+                layout="@layout/layout_stream_album_detail"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
 
             <!-- ======================================================== -->
             <!-- 2. PUSTAKA (LIBRARY) SCREEN - Page 2                      -->
@@ -1601,7 +1734,7 @@
                             android:id="@+id/tvLibraryStats"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="248 lagu · 14 jam"
+                            android:text="248 lagu Â· 14 jam"
                             android:textColor="@color/text_secondary"
                             android:textSize="13sp"
                             android:layout_marginTop="2dp" />
@@ -1614,6 +1747,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="38dp"
                         android:background="@drawable/bg_pill_lime"
+                        android:foreground="@drawable/ripple_pill"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="14dp"
@@ -1644,8 +1778,8 @@
                         android:id="@+id/btnLibrarySettings"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
-                        android:src="@drawable/ic_sun_theme"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/ic_settings_gear"
+                        android:background="@drawable/ripple_circle"
                         app:tint="@color/text_primary"
                         android:contentDescription="Pengaturan" />
 
@@ -1806,7 +1940,7 @@
                             android:layout_height="36dp"
                             android:src="@drawable/ic_chevron_right"
                             android:rotation="180"
-                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:background="@drawable/ripple_circle"
                             app:tint="@color/lime_primary"
                             android:contentDescription="Kembali" />
 
@@ -1922,26 +2056,29 @@
         <!-- ======================================================== -->
         <!-- FLOATING MINI PLAYER (Docked directly above Bottom Nav)   -->
         <!-- ======================================================== -->
+        <!-- Slim Borderless Mini Player Seated Above Docked Nav -->
         <LinearLayout
             android:id="@+id/layoutMiniPlayer"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="58dp"
             android:layout_above="@id/layoutBottomNavigation"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_mini_player"
+            android:foreground="@drawable/ripple_card_12"
+            android:elevation="4dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="10dp"
-            android:paddingEnd="12dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:visibility="gone">
 
             <!-- Mini Cover Art -->
             <androidx.cardview.widget.CardView
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                app:cardCornerRadius="10dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                app:cardCornerRadius="8dp"
                 app:cardElevation="0dp"
                 app:cardBackgroundColor="@color/surface_card">
 
@@ -1953,14 +2090,14 @@
 
             </androidx.cardview.widget.CardView>
 
-            <!-- Mini Title & Artist & Audiophile Badge -->
+            <!-- Mini Title & Artist -->
             <LinearLayout
                 android:id="@+id/layoutMiniText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="11dp"
                 android:layout_marginEnd="8dp">
 
                 <com.hiresia.audioplayer.ui.MarqueeTextView
@@ -1983,7 +2120,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="2dp">
+                    android:layout_marginTop="1dp">
 
                     <TextView
                         android:id="@+id/tvMiniTrackArtist"
@@ -2028,158 +2165,181 @@
 
             </LinearLayout>
 
-            <!-- Mini Play/Pause Circular Lime Button -->
+            <!-- Clean Borderless Play/Pause Icon (Spotify / Apple Music style) -->
             <ImageButton
                 android:id="@+id/btnMiniPlayPause"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_circle_lime"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/ripple_circle"
                 android:src="@drawable/ic_play_black"
-                app:tint="@color/on_accent"
+                app:tint="@color/text_primary"
                 android:scaleType="centerInside"
                 android:contentDescription="Play/Pause" />
 
         </LinearLayout>
 
         <!-- ======================================================== -->
-        <!-- FLOATING PILL BOTTOM NAVIGATION BAR (PDF Page 1 Design)  -->
+        <!-- SLIM DOCKED BOTTOM NAVIGATION BAR (Zero Floating Pills)  -->
         <!-- ======================================================== -->
         <LinearLayout
             android:id="@+id/layoutBottomNavigation"
             android:layout_width="match_parent"
-            android:layout_height="62dp"
+            android:layout_height="58dp"
             android:layout_alignParentBottom="true"
-            android:layout_marginStart="20dp"
-            android:layout_marginEnd="20dp"
-            android:layout_marginBottom="12dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:background="@drawable/bg_floating_bottom_nav"
-            android:elevation="10dp"
             android:orientation="horizontal"
+            android:baselineAligned="false"
             android:gravity="center_vertical">
 
             <!-- Nav 1: Beranda -->
             <LinearLayout
                 android:id="@+id/btnNavBeranda"
-                android:layout_width="wrap_content"
-                android:layout_height="46dp"
-                android:minWidth="56dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
                 android:gravity="center"
-                android:orientation="horizontal"
-                android:background="@drawable/bg_pill_lime">
+                android:orientation="vertical"
+                android:background="?attr/selectableItemBackgroundBorderless">
 
                 <ImageView
                     android:id="@+id/ivNavBeranda"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/ic_nav_home"
-                    app:tint="#142318" />
+                    app:tint="@color/lime_primary" />
 
                 <TextView
                     android:id="@+id/tvNavBeranda"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Beranda"
-                    android:textColor="#142318"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-bold"
-                    android:layout_marginStart="8dp" />
+                    android:textColor="@color/lime_primary"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:layout_marginTop="3dp"
+                    android:singleLine="true" />
 
             </LinearLayout>
 
-            <!-- Nav 2: Antrean -->
+            <!-- Nav 2: Stream -->
+            <LinearLayout
+                android:id="@+id/btnNavStream"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:background="?attr/selectableItemBackgroundBorderless">
+
+                <ImageView
+                    android:id="@+id/ivNavStream"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
+                    android:src="@drawable/ic_streaming_wave"
+                    app:tint="@color/text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvNavStream"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Stream"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:layout_marginTop="3dp"
+                    android:singleLine="true" />
+
+            </LinearLayout>
+
+            <!-- Nav 3: Antrean -->
             <LinearLayout
                 android:id="@+id/btnNavAntrean"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:background="?attr/selectableItemBackgroundBorderless">
 
                 <ImageView
                     android:id="@+id/ivNavAntrean"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/ic_nav_queue"
-                    app:tint="#E8E6D9" />
+                    app:tint="@color/text_secondary" />
 
                 <TextView
                     android:id="@+id/tvNavAntrean"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Antrean"
-                    android:textColor="#142318"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-bold"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:layout_marginTop="3dp"
+                    android:singleLine="true" />
 
             </LinearLayout>
 
-            <!-- Nav 3: Cari -->
+            <!-- Nav 4: Cari -->
             <LinearLayout
                 android:id="@+id/btnNavCari"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:background="?attr/selectableItemBackgroundBorderless">
 
                 <ImageView
                     android:id="@+id/ivNavCari"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/ic_nav_search"
-                    app:tint="#E8E6D9" />
+                    app:tint="@color/text_secondary" />
 
                 <TextView
                     android:id="@+id/tvNavCari"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Cari"
-                    android:textColor="#142318"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-bold"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:layout_marginTop="3dp"
+                    android:singleLine="true" />
 
             </LinearLayout>
 
-            <!-- Nav 4: Pustaka -->
+            <!-- Nav 5: Pustaka -->
             <LinearLayout
                 android:id="@+id/btnNavPustaka"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:background="?attr/selectableItemBackgroundBorderless">
 
                 <ImageView
                     android:id="@+id/ivNavPustaka"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="21dp"
+                    android:layout_height="21dp"
                     android:src="@drawable/ic_nav_library"
-                    app:tint="#E8E6D9" />
+                    app:tint="@color/text_secondary" />
 
                 <TextView
                     android:id="@+id/tvNavPustaka"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Pustaka"
-                    android:textColor="#142318"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-bold"
-                    android:layout_marginStart="8dp"
-                    android:visibility="gone" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="10sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:layout_marginTop="3dp"
+                    android:singleLine="true" />
 
             </LinearLayout>
 
@@ -2214,16 +2374,16 @@
             android:layout_height="match_parent"
             android:background="@drawable/bg_now_playing_scrim" />
 
-        <!-- Now Playing Content Hierarchy -->
+        <!-- Now Playing Content Hierarchy (Borderless, Artwork-First, Roon-style Inline Signal) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-        <!-- Header: Origin and 3-dots Menu -->
+        <!-- Minimal Header: Collapse | Clean Origin Label | Menu -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="52dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingStart="16dp"
@@ -2235,8 +2395,9 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:src="@drawable/ic_chevron_down"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ripple_circle"
                 app:tint="@color/text_primary"
+                android:alpha="0.88"
                 android:contentDescription="Tutup" />
 
             <LinearLayout
@@ -2244,25 +2405,31 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:gravity="center">
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp">
 
+                <!-- Hidden filler subtitle preserved for binding compatibility -->
                 <TextView
                     android:id="@+id/tvNowPlayingSubHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:visibility="gone"
                     android:text="Sedang diputar dari"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:fontFamily="sans-serif-medium" />
+                    android:textSize="11sp" />
 
                 <TextView
                     android:id="@+id/tvNowPlayingPlaylistOrigin"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Playlist A"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:fontFamily="sans-serif-bold" />
+                    android:text="Library"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.03"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
 
             </LinearLayout>
 
@@ -2271,8 +2438,9 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:src="@drawable/ic_more_vert"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/ripple_circle"
                 app:tint="@color/text_primary"
+                android:alpha="0.88"
                 android:contentDescription="Menu" />
 
         </LinearLayout>
@@ -2281,89 +2449,106 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:fillViewport="true">
+            android:fillViewport="true"
+            android:overScrollMode="never">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:gravity="center_horizontal"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
+                android:paddingStart="26dp"
+                android:paddingEnd="26dp"
                 android:paddingTop="8dp"
                 android:paddingBottom="24dp">
 
-                <!-- Huge Rounded Album Cover Artwork -->
-                <androidx.cardview.widget.CardView
-                    android:layout_width="310dp"
-                    android:layout_height="310dp"
-                    app:cardCornerRadius="24dp"
-                    app:cardElevation="14dp"
-                    app:cardBackgroundColor="@color/surface_card"
-                    android:layout_marginBottom="24dp">
+                <!-- Responsive 1:1 Hero Album Cover Artwork (Apple Music spring scale on play/pause) -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="24dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
 
-                    <ImageView
-                        android:id="@+id/ivNowPlayingCover"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:scaleType="centerCrop" />
+                    <androidx.cardview.widget.CardView
+                        android:id="@+id/cardNowPlayingCover"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        app:layout_constraintDimensionRatio="1:1"
+                        app:layout_constraintWidth_max="336dp"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:cardCornerRadius="16dp"
+                        app:cardElevation="16dp"
+                        app:cardBackgroundColor="@color/surface_card">
 
-                    <!-- Spotify-style Live Synced Lyrics (Toggleable on tap) -->
-                    <LinearLayout
-                        android:id="@+id/layoutLiveLyricsContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:background="@drawable/bg_lyrics_card"
-                        android:visibility="gone"
-                        android:paddingTop="12dp"
-                        android:paddingBottom="12dp">
-
-                        <LinearLayout
-                            android:id="@+id/btnHeaderLyricsClose"
+                        <ImageView
+                            android:id="@+id/ivNowPlayingCover"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="16dp"
-                            android:paddingBottom="6dp">
+                            android:layout_height="match_parent"
+                            android:scaleType="centerCrop" />
 
-                            <TextView
-                                android:id="@+id/tvLyricsBadge"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="LIRIK"
-                                android:textColor="@color/lime_primary"
-                                android:textSize="11sp"
-                                android:fontFamily="sans-serif-black"
-                                android:letterSpacing="0.08" />
+                        <!-- Live Synced Lyrics Overlay (Borderless frosted surface) -->
+                        <LinearLayout
+                            android:id="@+id/layoutLiveLyricsContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:orientation="vertical"
+                            android:background="@drawable/bg_lyrics_card"
+                            android:visibility="gone"
+                            android:paddingTop="14dp"
+                            android:paddingBottom="12dp">
 
-                            <TextView
-                                android:layout_width="wrap_content"
+                            <LinearLayout
+                                android:id="@+id/btnHeaderLyricsClose"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="✕ Tutup"
-                                android:textColor="@color/text_muted"
-                                android:textSize="11sp"
-                                android:fontFamily="sans-serif-medium" />
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:paddingStart="18dp"
+                                android:paddingEnd="18dp"
+                                android:paddingBottom="6dp">
+
+                                <TextView
+                                    android:id="@+id/tvLyricsBadge"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="LIRIK"
+                                    android:textColor="@color/lime_primary"
+                                    android:textSize="11sp"
+                                    android:fontFamily="sans-serif-bold"
+                                    android:letterSpacing="0.1" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="✕ Tutup"
+                                    android:textColor="@color/text_muted"
+                                    android:textSize="11.5sp"
+                                    android:fontFamily="sans-serif-medium" />
+
+                            </LinearLayout>
+
+                            <androidx.recyclerview.widget.RecyclerView
+                                android:id="@+id/rvLiveLyrics"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:clipToPadding="false"
+                                android:paddingTop="32dp"
+                                android:paddingBottom="32dp"
+                                android:overScrollMode="never" />
 
                         </LinearLayout>
 
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/rvLiveLyrics"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:clipToPadding="false"
-                            android:paddingTop="36dp"
-                            android:paddingBottom="36dp"
-                            android:overScrollMode="never" />
+                    </androidx.cardview.widget.CardView>
 
-                    </LinearLayout>
+                </androidx.constraintlayout.widget.ConstraintLayout>
 
-                </androidx.cardview.widget.CardView>
-
-                <!-- Track Title & Artist with Heart on the right -->
+                <!-- Track Title & Artist with Subtle Heart on the Right -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -2374,7 +2559,23 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:orientation="vertical"
+                        android:layout_marginEnd="8dp">
+
+                        <!-- Hidden for local tracks; subtle text label only for streaming sources -->
+                        <TextView
+                            android:id="@+id/tvNowPlayingSourceBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone"
+                            android:layout_marginBottom="4dp"
+                            android:text=""
+                            android:textColor="@color/lime_primary"
+                            android:textSize="10.5sp"
+                            android:fontFamily="sans-serif-bold"
+                            android:letterSpacing="0.08"
+                            android:includeFontPadding="false"
+                            android:singleLine="true" />
 
                         <com.hiresia.audioplayer.ui.MarqueeTextView
                             android:id="@+id/tvNowPlayingTitle"
@@ -2382,9 +2583,9 @@
                             android:layout_height="wrap_content"
                             android:text="Midnight Drive"
                             android:textColor="@color/text_primary"
-                            android:textSize="24sp"
-                            android:fontFamily="sans-serif-black"
-                            android:letterSpacing="-0.01"
+                            android:textSize="22sp"
+                            android:fontFamily="sans-serif-bold"
+                            android:letterSpacing="-0.015"
                             android:singleLine="true"
                             android:ellipsize="marquee"
                             android:marqueeRepeatLimit="marquee_forever"
@@ -2408,31 +2609,28 @@
 
                     <ImageButton
                         android:id="@+id/btnNowPlayingHeart"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:background="@drawable/ripple_circle"
                         android:src="@drawable/ic_heart_outline"
-                        app:tint="@color/lime_primary"
+                        app:tint="@color/text_secondary"
                         android:contentDescription="Sukai Lagu" />
 
                 </LinearLayout>
 
-                <!-- Stream Telemetry Card (Page 10) -->
+                <!-- Inline Roon-Style Signal Path Strip (Zero Border, Zero Box, Tap for Inspector) -->
                 <LinearLayout
                     android:id="@+id/layoutAudioTelemetryPill"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="16dp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:background="@drawable/bg_telemetry_card"
+                    android:layout_marginTop="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:background="?attr/selectableItemBackground"
                     android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground">
+                    android:focusable="true">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -2440,83 +2638,110 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/tvAudioSourceInfo"
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="FLAC · 44.1 kHz · 16-bit"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp"
-                            android:fontFamily="sans-serif-bold"
-                            android:singleLine="true"
-                            android:ellipsize="end" />
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical">
+
+                            <LinearLayout
+                                android:id="@+id/layoutBitPerfectBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical">
+
+                                <ImageView
+                                    android:id="@+id/ivBitPerfectIcon"
+                                    android:layout_width="7dp"
+                                    android:layout_height="7dp"
+                                    android:src="@drawable/bg_signal_dot"
+                                    android:layout_marginEnd="6dp"
+                                    app:tint="@color/lime_primary" />
+
+                                <TextView
+                                    android:id="@+id/tvBitPerfectStatus"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="AAudio Float"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="11.5sp"
+                                    android:fontFamily="sans-serif-bold"
+                                    android:letterSpacing="0.02"
+                                    android:singleLine="true" />
+
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="·"
+                                android:textColor="@color/text_secondary"
+                                android:alpha="0.55"
+                                android:textSize="12sp"
+                                android:layout_marginStart="6dp"
+                                android:layout_marginEnd="6dp" />
+
+                            <TextView
+                                android:id="@+id/tvAudioSourceInfo"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="FLAC 44.1 kHz / 16-bit"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11.5sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:singleLine="true"
+                                android:ellipsize="end" />
+
+                        </LinearLayout>
 
                         <TextView
                             android:id="@+id/tvAudioOutputInfo"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Output: Internal"
+                            android:text="Internal Audio"
                             android:textColor="@color/text_secondary"
-                            android:textSize="12sp"
-                            android:fontFamily="sans-serif-medium"
-                            android:layout_marginTop="2dp" />
-
-                    </LinearLayout>
-
-                    <!-- Bit-perfect Pill Badge -->
-                    <LinearLayout
-                        android:id="@+id/layoutBitPerfectBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:background="@drawable/bg_pill_lime"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="12dp"
-                        android:paddingTop="5dp"
-                        android:paddingBottom="5dp">
-
-                        <ImageView
-                            android:id="@+id/ivBitPerfectIcon"
-                            android:layout_width="12dp"
-                            android:layout_height="12dp"
-                            android:src="@drawable/ic_bitperfect_trimmed"
-                            android:layout_marginEnd="4dp"
-                            app:tint="@color/on_accent" />
-
-                        <TextView
-                            android:id="@+id/tvBitPerfectStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="✓ Bit-perfect"
-                            android:textColor="@color/on_accent"
+                            android:alpha="0.65"
                             android:textSize="11sp"
-                            android:fontFamily="sans-serif-bold" />
+                            android:fontFamily="sans-serif"
+                            android:layout_marginTop="2dp"
+                            android:singleLine="true"
+                            android:ellipsize="end" />
 
                     </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/ivSignalPathChevron"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="@color/text_secondary"
+                        android:alpha="0.45"
+                        android:layout_marginStart="6dp" />
 
                 </LinearLayout>
 
-                <!-- Scrubber Seek Bar (Lime Accent) -->
+                <!-- Clean Scrubber Seek Bar -->
                 <SeekBar
                     android:id="@+id/sbNowPlaying"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:thumb="@drawable/thumb_circle_white"
-                    android:thumbTint="@color/lime_primary"
-                    android:progressTint="@color/lime_primary"
+                    android:thumbTint="@color/text_primary"
+                    android:progressTint="@color/text_primary"
                     android:progressBackgroundTint="@color/border_line"
                     android:splitTrack="false"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="14dp"
                     android:paddingStart="0dp"
                     android:paddingEnd="0dp" />
 
-                <!-- Time Indicators: 1:24 | 3:42 -->
+                <!-- Tabular Monospace Time Indicators -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginTop="4dp">
+                    android:layout_marginTop="2dp">
 
                     <TextView
                         android:id="@+id/tvNowPlayingPosition"
@@ -2525,7 +2750,9 @@
                         android:layout_weight="1"
                         android:text="1:24"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
+                        android:alpha="0.78"
+                        android:textSize="11.5sp"
+                        android:fontFeatureSettings="tnum"
                         android:fontFamily="sans-serif-medium" />
 
                     <TextView
@@ -2534,50 +2761,52 @@
                         android:layout_height="wrap_content"
                         android:text="3:42"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
+                        android:alpha="0.78"
+                        android:textSize="11.5sp"
+                        android:fontFeatureSettings="tnum"
                         android:fontFamily="sans-serif-medium" />
 
                 </LinearLayout>
 
-                <!-- Main Playback Controls: Prev | Center Play/Pause | Next -->
+                <!-- Main Playback Controls: Monochrome High-Contrast (Apple Music / Tidal Discipline) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center"
-                    android:layout_marginTop="14dp">
+                    android:layout_marginTop="18dp">
 
                     <ImageButton
                         android:id="@+id/btnNowPlayingPrev"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
                         android:src="@drawable/ic_skip_prev_white"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:scaleType="centerInside"
-                        app:tint="@color/lime_primary"
+                        app:tint="@color/text_primary"
                         android:contentDescription="Previous" />
 
-                    <!-- Huge Circular Lime Play/Pause Button -->
                     <ImageButton
                         android:id="@+id/btnNowPlayingPlayPause"
                         android:layout_width="68dp"
                         android:layout_height="68dp"
                         android:background="@drawable/bg_circle_lime"
+                        android:foreground="@drawable/ripple_circle"
                         android:src="@drawable/ic_play_black"
                         android:scaleType="centerInside"
-                        app:tint="@color/on_accent"
-                        android:layout_marginStart="36dp"
-                        android:layout_marginEnd="36dp"
+                        app:tint="@color/page_bg"
+                        android:layout_marginStart="34dp"
+                        android:layout_marginEnd="34dp"
                         android:contentDescription="Play/Pause" />
 
                     <ImageButton
                         android:id="@+id/btnNowPlayingNext"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
                         android:src="@drawable/ic_skip_next_white"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:background="@drawable/ripple_circle"
                         android:scaleType="centerInside"
-                        app:tint="@color/lime_primary"
+                        app:tint="@color/text_primary"
                         android:contentDescription="Next" />
 
                     <!-- Hidden legacy shuffle button for binding compatibility -->
@@ -2589,163 +2818,159 @@
 
                 </LinearLayout>
 
-                <!-- DAC Volume Row Pill (Page 10 in PDF) -->
-                <LinearLayout
-                    android:id="@+id/btnNowPlayingVolumeRow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_btn_nowplaying_sub"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="20dp"
-                    android:paddingEnd="20dp"
-                    android:layout_marginTop="20dp"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground">
-
-                    <ImageView
-                        android:id="@+id/ivNowPlayingVolumeIcon"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_speaker_wave"
-                        app:tint="@color/lime_primary" />
-
-                    <TextView
-                        android:id="@+id/tvNowPlayingVolumeLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="DAC: −9 dB (70%)"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        android:fontFamily="sans-serif-bold"
-                        android:layout_marginStart="8dp" />
-
-                    <!-- Legacy volume button for compatibility -->
-                    <ImageButton
-                        android:id="@+id/btnNowPlayingVolume"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
-
-                </LinearLayout>
-
-                <!-- Bottom 3-Buttons Row: [ 🎚️ EQ · Normal ]  [ 🔁 Ulangi ]  [ 📑 Antrean ] -->
+                <!-- Unified Borderless Utility Bar: Volume | EQ | Repeat | Queue -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:baselineAligned="false"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="18dp"
-                    android:weightSum="3">
+                    android:layout_marginTop="24dp"
+                    android:weightSum="4">
 
-                    <!-- Button 1: EQ · Normal -->
+                    <!-- 1. Volume / DAC -->
+                    <LinearLayout
+                        android:id="@+id/btnNowPlayingVolumeRow"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:gravity="center"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <ImageView
+                            android:id="@+id/ivNowPlayingVolumeIcon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_speaker_wave"
+                            app:tint="@color/text_secondary" />
+
+                        <TextView
+                            android:id="@+id/tvNowPlayingVolumeLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="70%"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp"
+                            android:fontFeatureSettings="tnum"
+                            android:fontFamily="sans-serif-medium"
+                            android:layout_marginTop="5dp"
+                            android:singleLine="true"
+                            android:ellipsize="end" />
+
+                        <!-- Legacy hidden button for compatibility -->
+                        <ImageButton
+                            android:id="@+id/btnNowPlayingVolume"
+                            android:layout_width="0dp"
+                            android:layout_height="0dp"
+                            android:visibility="gone" />
+
+                    </LinearLayout>
+
+                    <!-- 2. Equalizer -->
                     <LinearLayout
                         android:id="@+id/btnNowPlayingEq"
                         android:layout_width="0dp"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:layout_marginEnd="5dp"
-                        android:background="@drawable/bg_btn_nowplaying_sub"
+                        android:orientation="vertical"
                         android:gravity="center"
-                        android:orientation="horizontal"
-                        android:paddingStart="6dp"
-                        android:paddingEnd="6dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground">
+                        android:focusable="true">
 
                         <ImageView
                             android:id="@+id/ivNowPlayingEqIcon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:src="@drawable/ic_eq_sliders"
-                            app:tint="@color/lime_primary" />
+                            app:tint="@color/text_secondary" />
 
                         <TextView
                             android:id="@+id/tvNowPlayingEqText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="EQ · Normal"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:fontFamily="sans-serif-bold"
-                            android:layout_marginStart="5dp"
+                            android:text="EQ"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:layout_marginTop="5dp"
                             android:singleLine="true"
                             android:ellipsize="end" />
 
                     </LinearLayout>
 
-                    <!-- Button 2: Ulangi -->
+                    <!-- 3. Repeat -->
                     <LinearLayout
                         android:id="@+id/btnNowPlayingRepeat"
                         android:layout_width="0dp"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:layout_marginStart="2dp"
-                        android:layout_marginEnd="2dp"
-                        android:background="@drawable/bg_btn_nowplaying_sub"
+                        android:orientation="vertical"
                         android:gravity="center"
-                        android:orientation="horizontal"
-                        android:paddingStart="6dp"
-                        android:paddingEnd="6dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground">
+                        android:focusable="true">
 
                         <ImageView
                             android:id="@+id/ivNowPlayingRepeatIcon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:src="@drawable/ic_repeat_all"
-                            app:tint="@color/lime_primary" />
+                            app:tint="@color/text_secondary" />
 
                         <TextView
                             android:id="@+id/tvNowPlayingRepeatText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Ulangi"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:fontFamily="sans-serif-bold"
-                            android:layout_marginStart="5dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:layout_marginTop="5dp"
                             android:singleLine="true"
                             android:ellipsize="end" />
 
                     </LinearLayout>
 
-                    <!-- Button 3: Antrean -->
+                    <!-- 4. Queue -->
                     <LinearLayout
                         android:id="@+id/btnNowPlayingQueue"
                         android:layout_width="0dp"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:layout_marginStart="5dp"
-                        android:background="@drawable/bg_btn_nowplaying_sub"
+                        android:orientation="vertical"
                         android:gravity="center"
-                        android:orientation="horizontal"
-                        android:paddingStart="6dp"
-                        android:paddingEnd="6dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground">
+                        android:focusable="true">
 
                         <ImageView
                             android:id="@+id/ivNowPlayingQueueIcon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:src="@drawable/ic_queue_list"
-                            app:tint="@color/lime_primary" />
+                            app:tint="@color/text_secondary" />
 
                         <TextView
+                            android:id="@+id/tvNowPlayingQueueText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Antrean"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:fontFamily="sans-serif-bold"
-                            android:layout_marginStart="5dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp"
+                            android:fontFamily="sans-serif-medium"
+                            android:layout_marginTop="5dp"
                             android:singleLine="true"
                             android:ellipsize="end" />
 
@@ -2758,7 +2983,6 @@
         </ScrollView>
 
         </LinearLayout>
-
     </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

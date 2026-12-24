@@ -280,14 +280,14 @@ void CrossfeedFilter::updateCoefficients() {
     gain = 1.0 / (y + x);
 }
 
-void CrossfeedFilter::process(float& left, float& right) {
+void CrossfeedFilter::processDouble(double& left, double& right) {
     if (level <= 0) return;
 
-    if (std::isnan(left) || std::isinf(left)) left = 0.0f;
-    if (std::isnan(right) || std::isinf(right)) right = 0.0f;
+    if (std::isnan(left) || std::isinf(left)) left = 0.0;
+    if (std::isnan(right) || std::isinf(right)) right = 0.0;
 
-    double inL = static_cast<double>(left);
-    double inR = static_cast<double>(right);
+    double inL = left;
+    double inR = right;
 
     // Channel 0 (Left)
     lo[0] = a0_lo * inL + b1_lo * lo[0];
@@ -304,22 +304,25 @@ void CrossfeedFilter::process(float& left, float& right) {
     if (std::abs(hi[0]) < 1.0e-20) hi[0] = 0.0;
     if (std::abs(hi[1]) < 1.0e-20) hi[1] = 0.0;
 
-    // Bauer stereophonic cross-feed mixing
+    // Bauer stereophonic cross-feed mixing in full 64-bit precision (no premature clamping;
+    // downstream DspProcessor safety limiter handles headroom cleanly without hard clipping)
     double outL = gain * (hi[0] + lo[1]);
     double outR = gain * (hi[1] + lo[0]);
 
     if (std::isnan(outL) || std::isinf(outL)) outL = 0.0;
     if (std::isnan(outR) || std::isinf(outR)) outR = 0.0;
 
-    // Safety saturation limiter to prevent digital clipping
-    if (outL > 1.0) outL = 1.0;
-    else if (outL < -1.0) outL = -1.0;
+    left = outL;
+    right = outR;
+}
 
-    if (outR > 1.0) outR = 1.0;
-    else if (outR < -1.0) outR = -1.0;
-
-    left = static_cast<float>(outL);
-    right = static_cast<float>(outR);
+void CrossfeedFilter::process(float& left, float& right) {
+    if (level <= 0) return;
+    double dl = static_cast<double>(left);
+    double dr = static_cast<double>(right);
+    processDouble(dl, dr);
+    left = static_cast<float>(std::clamp(dl, -1.0, 1.0));
+    right = static_cast<float>(std::clamp(dr, -1.0, 1.0));
 }
 
 DspProcessor::DspProcessor() {
@@ -583,11 +586,26 @@ void DspProcessor::setBalance(float bal) {
 
 bool DspProcessor::hasActiveDsp() const {
     std::lock_guard<std::recursive_mutex> lock(dspMutex);
-    bool eqActive = useGraphicEQ;
+    bool eqActive = false;
+    if (useGraphicEQ) {
+        if (std::abs(eqPreampDb) >= 0.02f) {
+            eqActive = true;
+        } else {
+            for (int i = 0; i < NUM_BANDS; ++i) {
+                if (!bandEnabled[i]) continue;
+                if (bandTypes[i] == EqFilterType::LOW_PASS || bandTypes[i] == EqFilterType::HIGH_PASS ||
+                    std::abs(bandGains[i]) >= 0.02f) {
+                    eqActive = true;
+                    break;
+                }
+            }
+        }
+    }
+    bool autoGainActive = useAutoGain && eqActive && (autoGainFactor < 0.9999f);
     bool balanceActive = useBalance && (std::abs(balance) > 0.001f);
     bool rgActive = (replayGainMode != ReplayGainMode::OFF) && (std::abs(targetReplayGainLin - 1.0) > 1e-4);
     bool rampActive = (std::abs(currentSoftwareVolume - 1.0) > 1e-5) || (transportFadeLin < 0.9999);
-    return eqActive || useAutoGain || balanceActive || useCrossfeed || useMono ||
+    return eqActive || autoGainActive || balanceActive || useCrossfeed || useMono ||
            (softwareVolume < 0.999f) || rgActive || rampActive;
 }
 
@@ -652,7 +670,7 @@ void DspProcessor::triggerSoftFadeIn() {
     transportFadeLin = 0.0;
 }
 
-void DspProcessor::processInterleaved(float* buffer, int numFrames) {
+void DspProcessor::processInterleavedDouble(double* buffer, int numFrames) {
     std::lock_guard<std::recursive_mutex> lock(dspMutex);
     if (!buffer || numFrames <= 0) return;
 
@@ -667,8 +685,19 @@ void DspProcessor::processInterleaved(float* buffer, int numFrames) {
 
     auto smoothStep = [volSmooth](double& cur, double target) {
         double diff = target - cur;
-        if (std::abs(diff) < 1e-7) cur = target;
+        if (std::abs(diff) < 1e-9) cur = target;
         else cur += diff * volSmooth;
+    };
+
+    constexpr double KNEE = 0.985;
+    constexpr double HEADROOM = 0.0145;
+    auto softClipDouble = [](double x) -> double {
+        if (x > KNEE) {
+            return KNEE + HEADROOM * std::tanh((x - KNEE) / HEADROOM);
+        } else if (x < -KNEE) {
+            return -KNEE + HEADROOM * std::tanh((x + KNEE) / HEADROOM);
+        }
+        return x;
     };
 
     for (int i = 0; i < numFrames; ++i) {
@@ -680,10 +709,10 @@ void DspProcessor::processInterleaved(float* buffer, int numFrames) {
         smoothStep(currentReplayGainLin, targetReplayGainLin);
         smoothStep(transportFadeLin, 1.0);
 
-        double dl = static_cast<double>(buffer[i * channels]);
-        double dr = (channels > 1) ? static_cast<double>(buffer[i * channels + 1]) : dl;
+        double dl = buffer[i * channels];
+        double dr = (channels > 1) ? buffer[i * channels + 1] : dl;
 
-        // 10-Band Parametric EQ + Preamp in 64-bit Transposed Direct Form II
+        // 10-Band Parametric EQ + Preamp in pure 64-bit Transposed Direct Form II
         if (useGraphicEQ) {
             dl *= currentEqPreampLin;
             dr *= currentEqPreampLin;
@@ -693,13 +722,9 @@ void DspProcessor::processInterleaved(float* buffer, int numFrames) {
             }
         }
 
-        // Apply Crossfeed
+        // Pure 64-bit Bauer Crossfeed (zero float32 intermediate rounding!)
         if (useCrossfeed && channels >= 2) {
-            float fl = static_cast<float>(dl);
-            float fr = static_cast<float>(dr);
-            crossfeed.process(fl, fr);
-            dl = static_cast<double>(fl);
-            dr = static_cast<double>(fr);
+            crossfeed.processDouble(dl, dr);
         }
 
         // Apply Smoothed Balance in 64-bit double
@@ -720,12 +745,10 @@ void DspProcessor::processInterleaved(float* buffer, int numFrames) {
         dl *= frameGain;
         dr *= frameGain;
 
-        // Transparent stereo-linked safety peak limiter:
-        // 100% bypassed (gain == 1.0) whenever signal stays <= 0.985 (-0.13 dBFS).
-        // Prevents harsh clipping/crackle when EQ boost pushes peaks > 0 dBFS at 0 dB volume/preamp.
+        // Transparent stereo-linked safety peak limiter (100% bypassed for |x| <= 0.985)
         double peak = std::max(std::abs(dl), std::abs(dr));
-        if (peak > 0.985) {
-            double target = 0.985 / peak;
+        if (peak > KNEE) {
+            double target = KNEE / peak;
             if (target < static_cast<double>(dynamicLimiterGain)) {
                 dynamicLimiterGain = static_cast<float>(target);
             }
@@ -739,24 +762,21 @@ void DspProcessor::processInterleaved(float* buffer, int numFrames) {
             dr *= static_cast<double>(dynamicLimiterGain);
         }
 
-        // Continuous C1 soft-knee safety ceiling (100% linear/untouched for |x| <= 0.985,
-        // smoothly asymptotes to +/-0.9995 without any discontinuity or waveform inversion)
-        constexpr double KNEE = 0.985;
-        constexpr double HEADROOM = 0.0145;
-        auto softClip = [](double x) -> float {
-            if (x > KNEE) {
-                return static_cast<float>(KNEE + HEADROOM * std::tanh((x - KNEE) / HEADROOM));
-            } else if (x < -KNEE) {
-                return static_cast<float>(-KNEE + HEADROOM * std::tanh((x + KNEE) / HEADROOM));
-            }
-            return static_cast<float>(x);
-        };
-        float l = softClip(dl);
-        float r = softClip(dr);
-
-        buffer[i * channels] = l;
+        buffer[i * channels] = softClipDouble(dl);
         if (channels > 1) {
-            buffer[i * channels + 1] = r;
+            buffer[i * channels + 1] = softClipDouble(dr);
         }
+    }
+}
+
+void DspProcessor::processInterleaved(float* buffer, int numFrames) {
+    if (!buffer || numFrames <= 0) return;
+    std::vector<double> tmp(static_cast<size_t>(numFrames) * static_cast<size_t>(channels));
+    for (size_t i = 0; i < tmp.size(); ++i) {
+        tmp[i] = static_cast<double>(buffer[i]);
+    }
+    processInterleavedDouble(tmp.data(), numFrames);
+    for (size_t i = 0; i < tmp.size(); ++i) {
+        buffer[i] = static_cast<float>(tmp[i]);
     }
 }

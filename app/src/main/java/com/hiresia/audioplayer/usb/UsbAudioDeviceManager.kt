@@ -272,28 +272,21 @@ object UsbAudioDeviceManager {
         if (vid == 0x1a86 && pid == 0x7523) return false // CH340 Serial
         if (vid == 0x05c6 && (pid == 0x960b || pid == 0x9605)) return false // Qualcomm Diag
 
-        // 2. Direct Audio Class
+        // 2. Direct Audio Class or Interface-level USB Audio Class (interface inspection needs no permission!)
         val devClass = device.deviceClass
         if (devClass == UsbConstants.USB_CLASS_AUDIO) return true
-
-        // 3. Known DAC Vendor IDs
-        if (vid == 0x0bda || vid == 0x2fc6 || vid == 0x2972 || vid == 0x20b1 || vid == 0x0544 || 
-            vid == 0x1a40 || vid == 0x6805 || vid == 0x12230 || vid == 0x10610 || vid == 0x9431 || 
-            vid == 0x1348 || vid == 0x2462 || vid == 0x1204 || vid == 0x9318) {
-            return true
+        for (i in 0 until device.interfaceCount) {
+            if (device.getInterface(i).interfaceClass == UsbConstants.USB_CLASS_AUDIO) {
+                return true
+            }
         }
 
-        // 4. Per-Interface / Composite classes (0, 0xEF, 0xFF)
-        if (devClass == 0 || devClass == 0xEF || devClass == 0xFF) {
-            if (usbManager.hasPermission(device)) {
-                for (i in 0 until device.interfaceCount) {
-                    val intf = device.getInterface(i)
-                    if (intf.interfaceClass == UsbConstants.USB_CLASS_AUDIO) {
-                        return true
-                    }
-                }
-                return false
-            }
+        // 3. Known DAC Vendor IDs (fallback for vendor-specific descriptors)
+        if (vid == 0x0bda || vid == 0x3302 || vid == 0x31b2 || vid == 0x0572 || vid == 0x06cb ||
+            vid == 0x05ac || vid == 0x04e8 || vid == 0x18d1 || vid == 0x2fc6 || vid == 0x2972 ||
+            vid == 0x20b1 || vid == 0x0544 || vid == 0x1a40 || vid == 0x6805 || vid == 0x12230 ||
+            vid == 0x10610 || vid == 0x9431 || vid == 0x1348 || vid == 0x2462 || vid == 0x1204 ||
+            vid == 0x9318) {
             return true
         }
 

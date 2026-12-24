@@ -152,4 +152,69 @@
 
     </LinearLayout>
 
+    <View
+        android:id="@+id/viewDividerAddQueue2"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_line"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp" />
+
+    <!-- Option 3: Cari & Tambah Stream Online -->
+    <LinearLayout
+        android:id="@+id/btnOptionAddStream"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="?attr/selectableItemBackground"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
+
+        <FrameLayout
+            android:id="@+id/layoutIconAddStream"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_circle_lime">
+
+            <ImageView
+                android:id="@+id/ivIconAddStream"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_nav_search"
+                app:tint="@color/on_accent" />
+
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginStart="14dp">
+
+            <TextView
+                android:id="@+id/tvLabelAddStream"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Stream Online"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:fontFamily="sans-serif-bold" />
+
+            <TextView
+                android:id="@+id/tvSubAddStream"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cari dan tambahkan lagu dari katalog stream online"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:fontFamily="sans-serif"
+                android:layout_marginTop="2dp" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
 </LinearLayout>

@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="6dp"
-    android:foreground="?attr/selectableItemBackground">
+    android:foreground="@drawable/ripple_card_16">
 
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"

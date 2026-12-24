@@ -34,7 +34,9 @@ object SleepTimerManager {
     var finishTrackBeforeSleep: Boolean = false
         private set
 
-    private var isPendingPauseOnTrackFinished = false
+    @Volatile private var isPendingPauseOnTrackFinished = false
+
+    fun isPendingStopAtTrackEnd(): Boolean = isPendingPauseOnTrackFinished
 
     fun init(context: Context) {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

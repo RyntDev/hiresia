@@ -192,15 +192,16 @@ class EqualizerActivity : AppCompatActivity() {
         binding.switchEq.setOnCheckedChangeListener { _, isChecked ->
             AudioSettingsRepository.isGraphicEqEnabled = isChecked
             AudioUtilsJNI.AudioServer_setUseGraphicEQ(isChecked)
+            com.hiresia.audioplayer.engine.AudioPlayerController.refreshSignalPathState()
             updateControlsEnabledState(isChecked)
             val msg = if (isChecked) {
                 if (isBitPerfect) {
-                    tr("Equalizer 64-bit PEQ Aktif (Bypass Mode Bit-Perfect)", "64-bit PEQ Equalizer Active (Bit-Perfect Bypass)")
+                    tr("Equalizer 64-bit PEQ Aktif (Mode Bit-Perfect dijeda saat EQ non-flat)", "64-bit PEQ Equalizer Active (Bit-Perfect paused while EQ is non-flat)")
                 } else {
                     tr("Equalizer 64-bit PEQ Aktif", "64-bit PEQ Equalizer Active")
                 }
             } else {
-                tr("Equalizer Dinonaktifkan (Flat 0.0 dB)", "Equalizer Disabled (Flat 0.0 dB)")
+                tr("Equalizer Dinonaktifkan (Jalur Bit-Exact)", "Equalizer Disabled (Bit-Exact Path)")
             }
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }

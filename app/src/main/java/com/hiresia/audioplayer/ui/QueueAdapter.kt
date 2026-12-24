@@ -419,7 +419,8 @@ class QueueTrackAdapter(
         fun bind(track: AudioTrack) {
             binding.tvTrackTitle.text = track.title
             val duration = formatDuration(track.durationMs)
-            binding.tvTrackSubtitle.text = "${track.artist} · $duration"
+            val sourceLabel = track.getSourceLabel(AudioSettingsRepository.isEnglish)
+            binding.tvTrackSubtitle.text = "$sourceLabel · ${track.artist} · $duration"
 
             val placeholder = AudioSettingsRepository.getDefaultCoverResId()
             if (track.albumArtUri != null) {

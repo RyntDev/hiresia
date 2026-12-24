@@ -19,8 +19,8 @@
 
     <!-- Status & Compatibility Colors -->
     <color name="gold_accent">#F3EAC3</color>
-    <color name="cyan_accent">#2ED89A</color>
-    <color name="green_bitperfect">#2ED89A</color>
+    <color name="cyan_accent">#E8C574</color>
+    <color name="green_bitperfect">#E8C574</color>
     <color name="red_clip">#FF5252</color>
     <color name="red_accent">#FF4D6D</color>
 

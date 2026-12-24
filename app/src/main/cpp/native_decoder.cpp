@@ -124,6 +124,132 @@ drflac_bool32 drFlacTell(void* pUserData, drflac_int64* pCursor) {
     return DRFLAC_TRUE;
 }
 
+// Non-seekable pipe/stream reader callbacks with 128 KB seekable probe buffer
+// (supports Ogg-FLAC, native 16/24-bit FLAC, WAV, and ID3-tagged MP3 progressive HTTP streams)
+static constexpr size_t MAX_STREAM_PROBE_BYTES = 131072;
+
+size_t drStreamReadImpl(NativeLosslessDecoder::StreamPrefixReader* r, void* pBufferOut, size_t bytesToRead) {
+    if (!r || !r->fp || !pBufferOut || bytesToRead == 0) return 0;
+    uint8_t* dst = reinterpret_cast<uint8_t*>(pBufferOut);
+    size_t copied = 0;
+
+    // 1. Serve any unread bytes from probeBuf first
+    if (r->probePos < r->probeBuf.size()) {
+        size_t avail = r->probeBuf.size() - r->probePos;
+        size_t take = std::min(avail, bytesToRead);
+        std::memcpy(dst, r->probeBuf.data() + r->probePos, take);
+        r->probePos += take;
+        copied += take;
+        r->totalRead += static_cast<int64_t>(take);
+    }
+
+    // 2. Read remaining bytes from pipe FILE*
+    if (copied < bytesToRead) {
+        size_t need = bytesToRead - copied;
+        size_t n = std::fread(dst + copied, 1, need, r->fp);
+        if (n > 0) {
+            if (r->inProbeMode && r->probeBuf.size() < MAX_STREAM_PROBE_BYTES) {
+                size_t canStore = std::min(n, MAX_STREAM_PROBE_BYTES - r->probeBuf.size());
+                r->probeBuf.insert(r->probeBuf.end(), dst + copied, dst + copied + canStore);
+                r->probePos = r->probeBuf.size();
+            } else if (!r->inProbeMode && !r->probeBuf.empty() && r->probePos >= r->probeBuf.size()) {
+                // Probe buffer fully drained; release memory
+                std::vector<uint8_t>().swap(r->probeBuf);
+                r->probePos = 0;
+            }
+            copied += n;
+            r->totalRead += static_cast<int64_t>(n);
+        }
+    }
+    return copied;
+}
+
+bool drStreamSkipForward(NativeLosslessDecoder::StreamPrefixReader* r, int64_t bytesToSkip) {
+    if (!r || bytesToSkip < 0) return false;
+    if (bytesToSkip == 0) return true;
+    uint8_t discard[2048];
+    int64_t remaining = bytesToSkip;
+    while (remaining > 0) {
+        size_t chunk = static_cast<size_t>(std::min<int64_t>(remaining, sizeof(discard)));
+        size_t got = drStreamReadImpl(r, discard, chunk);
+        if (got == 0) return false;
+        remaining -= static_cast<int64_t>(got);
+    }
+    return true;
+}
+
+bool drStreamSeekCommon(NativeLosslessDecoder::StreamPrefixReader* r, int64_t offset, int originKind) {
+    // originKind: 0 = SET, 1 = CUR, 2 = END
+    if (!r || originKind == 2) return false;
+    int64_t target = (originKind == 0) ? offset : (r->totalRead + offset);
+    if (target < 0) return false;
+
+    // Allow arbitrary forward or backward seeks inside the buffered probe region!
+    if (r->inProbeMode && target <= static_cast<int64_t>(r->probeBuf.size())) {
+        r->probePos = static_cast<size_t>(target);
+        r->totalRead = target;
+        return true;
+    }
+
+    // Forward skip beyond current cursor
+    if (target >= r->totalRead) {
+        return drStreamSkipForward(r, target - r->totalRead);
+    }
+    return false;
+}
+
+size_t drFlacStreamRead(void* pUserData, void* pBufferOut, size_t bytesToRead) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    return drStreamReadImpl(r, pBufferOut, bytesToRead);
+}
+
+drflac_bool32 drFlacStreamSeek(void* pUserData, int offset, drflac_seek_origin origin) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    int kind = (origin == DRFLAC_SEEK_SET) ? 0 : (origin == DRFLAC_SEEK_CUR ? 1 : 2);
+    return drStreamSeekCommon(r, offset, kind) ? DRFLAC_TRUE : DRFLAC_FALSE;
+}
+
+drflac_bool32 drFlacStreamTell(void* pUserData, drflac_int64* pCursor) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    if (!r || !pCursor) return DRFLAC_FALSE;
+    *pCursor = static_cast<drflac_int64>(r->totalRead);
+    return DRFLAC_TRUE;
+}
+
+size_t drWavStreamRead(void* pUserData, void* pBufferOut, size_t bytesToRead) {
+    return drFlacStreamRead(pUserData, pBufferOut, bytesToRead);
+}
+
+drwav_bool32 drWavStreamSeek(void* pUserData, int offset, drwav_seek_origin origin) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    int kind = (origin == DRWAV_SEEK_SET) ? 0 : (origin == DRWAV_SEEK_CUR ? 1 : 2);
+    return drStreamSeekCommon(r, offset, kind) ? DRWAV_TRUE : DRWAV_FALSE;
+}
+
+drwav_bool32 drWavStreamTell(void* pUserData, drwav_int64* pCursor) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    if (!r || !pCursor) return DRWAV_FALSE;
+    *pCursor = static_cast<drwav_int64>(r->totalRead);
+    return DRWAV_TRUE;
+}
+
+size_t drMp3StreamRead(void* pUserData, void* pBufferOut, size_t bytesToRead) {
+    return drFlacStreamRead(pUserData, pBufferOut, bytesToRead);
+}
+
+drmp3_bool32 drMp3StreamSeek(void* pUserData, int offset, drmp3_seek_origin origin) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    int kind = (origin == DRMP3_SEEK_SET) ? 0 : (origin == DRMP3_SEEK_CUR ? 1 : 2);
+    return drStreamSeekCommon(r, offset, kind) ? DRMP3_TRUE : DRMP3_FALSE;
+}
+
+drmp3_bool32 drMp3StreamTell(void* pUserData, drmp3_int64* pCursor) {
+    auto* r = reinterpret_cast<NativeLosslessDecoder::StreamPrefixReader*>(pUserData);
+    if (!r || !pCursor) return DRMP3_FALSE;
+    *pCursor = static_cast<drmp3_int64>(r->totalRead);
+    return DRMP3_TRUE;
+}
+
 size_t drWavRead(void* pUserData, void* pBufferOut, size_t bytesToRead) {
     FILE* fp = reinterpret_cast<FILE*>(pUserData);
     return fp ? std::fread(pBufferOut, 1, bytesToRead, fp) : 0;
@@ -265,6 +391,7 @@ void NativeLosslessDecoder::close() {
         std::fclose(filePtr);
         filePtr = nullptr;
     }
+    streamReader = StreamPrefixReader{};
     formatType = FormatType::NONE;
     sourceSampleRate = 44100;
     outputSampleRate = 44100;
@@ -324,6 +451,131 @@ bool NativeLosslessDecoder::openFd(int fd, const std::string& hintName) {
         return false;
     }
     return openFileStream(fp, hintName);
+}
+
+bool NativeLosslessDecoder::openStreamFd(int fd, const std::string& hintName) {
+    std::lock_guard<std::recursive_mutex> lock(decoderMutex);
+    close();
+    if (fd < 0) return false;
+
+    int dupFd = dup(fd);
+    if (dupFd < 0) {
+        LOGW("openStreamFd dup(%d) failed", fd);
+        return false;
+    }
+    FILE* fp = fdopen(dupFd, "rb");
+    if (!fp) {
+        ::close(dupFd);
+        LOGW("openStreamFd fdopen failed");
+        return false;
+    }
+    std::setvbuf(fp, nullptr, _IOFBF, 8192);
+
+    streamReader = StreamPrefixReader{};
+    streamReader.fp = fp;
+    streamReader.inProbeMode = true;
+    uint8_t magicBuf[12] = {0};
+    size_t magicLen = std::fread(magicBuf, 1, sizeof(magicBuf), fp);
+    if (magicLen < 4) {
+        std::fclose(fp);
+        streamReader = StreamPrefixReader{};
+        return false;
+    }
+    streamReader.probeBuf.assign(magicBuf, magicBuf + magicLen);
+    streamReader.probePos = 0;
+    streamReader.totalRead = 0;
+
+    const uint8_t* magic = streamReader.probeBuf.data();
+    bool isOgg = (std::memcmp(magic, "OggS", 4) == 0);
+    bool isFlac = (std::memcmp(magic, "fLaC", 4) == 0);
+    bool isWav = (std::memcmp(magic, "RIFF", 4) == 0) || (std::memcmp(magic, "RF64", 4) == 0);
+    bool isRawFlacSync = (magic[0] == 0xFF && (magic[1] == 0xF8 || magic[1] == 0xF9));
+    bool hintFlac = endsWithIgnoreCase(hintName, ".flac") ||
+                    hintName.find("flac") != std::string::npos ||
+                    hintName.find("FLAC") != std::string::npos;
+
+    // 1. Ogg-FLAC & Native FLAC streaming (16/24/32-bit up to 768 kHz bit-perfect!)
+    if (isOgg || isFlac || isRawFlacSync || hintFlac) {
+        drflac* flac = nullptr;
+        if (isRawFlacSync) {
+            flac = drflac_open_relaxed(drFlacStreamRead, drFlacStreamSeek, drFlacStreamTell,
+                                       drflac_container_native, &streamReader, nullptr);
+        } else {
+            flac = drflac_open(drFlacStreamRead, drFlacStreamSeek, drFlacStreamTell, &streamReader, nullptr);
+        }
+        if (flac) {
+            streamReader.inProbeMode = false;
+            filePtr = fp;
+            flacHandle = flac;
+            formatType = FormatType::FLAC;
+            sourceSampleRate = static_cast<int>(flac->sampleRate);
+            outputSampleRate = sourceSampleRate;
+            bitDepth = static_cast<int>(flac->bitsPerSample);
+            channels = static_cast<int>(flac->channels);
+            totalPcmFrames = static_cast<int64_t>(flac->totalPCMFrameCount);
+            durationMs = (sourceSampleRate > 0 && totalPcmFrames > 0)
+                             ? (totalPcmFrames * 1000LL) / sourceSampleRate
+                             : 0;
+            LOGI("Opened native FLAC STREAM (%s): %d Hz, %d-bit, %d ch",
+                 isOgg ? "Ogg-FLAC" : "FLAC", sourceSampleRate, bitDepth, channels);
+            return true;
+        }
+        // Rewind inside probe buffer so MP3/WAV fallback can try if hint was misleading
+        streamReader.probePos = 0;
+        streamReader.totalRead = 0;
+    }
+
+    // 2. WAV stream
+    if (isWav) {
+        drwav* wav = new drwav();
+        if (drwav_init(wav, drWavStreamRead, drWavStreamSeek, drWavStreamTell, &streamReader, nullptr)) {
+            streamReader.inProbeMode = false;
+            filePtr = fp;
+            wavHandle = wav;
+            formatType = FormatType::WAV;
+            sourceSampleRate = static_cast<int>(wav->sampleRate);
+            outputSampleRate = sourceSampleRate;
+            bitDepth = static_cast<int>(wav->bitsPerSample);
+            channels = static_cast<int>(wav->channels);
+            totalPcmFrames = static_cast<int64_t>(wav->totalPCMFrameCount);
+            durationMs = (sourceSampleRate > 0 && totalPcmFrames > 0)
+                             ? (totalPcmFrames * 1000LL) / sourceSampleRate
+                             : 0;
+            LOGI("Opened native WAV STREAM: %d Hz, %d-bit, %d ch", sourceSampleRate, bitDepth, channels);
+            return true;
+        }
+        delete wav;
+        streamReader.probePos = 0;
+        streamReader.totalRead = 0;
+    }
+
+    // 3. MP3 progressive/live stream (ID3v2 or MPEG frame sync — e.g. Audius 320k / Icecast MP3)
+    bool isMp3 = (std::memcmp(magic, "ID3", 3) == 0) ||
+                 (magic[0] == 0xFF && (magic[1] & 0xE0) == 0xE0) ||
+                 endsWithIgnoreCase(hintName, ".mp3") ||
+                 hintName.find("audius") != std::string::npos;
+    if (isMp3) {
+        drmp3* mp3 = new drmp3();
+        if (drmp3_init(mp3, drMp3StreamRead, drMp3StreamSeek, drMp3StreamTell, nullptr, &streamReader, nullptr)) {
+            streamReader.inProbeMode = false;
+            filePtr = fp;
+            mp3Handle = mp3;
+            formatType = FormatType::MP3;
+            sourceSampleRate = static_cast<int>(mp3->sampleRate);
+            outputSampleRate = sourceSampleRate;
+            bitDepth = 24;
+            channels = static_cast<int>(mp3->channels);
+            totalPcmFrames = 0;
+            durationMs = 0;
+            LOGI("Opened native MP3 STREAM: %d Hz, %d ch", sourceSampleRate, channels);
+            return true;
+        }
+        delete mp3;
+    }
+
+    std::fclose(fp);
+    streamReader = StreamPrefixReader{};
+    return false;
 }
 
 bool NativeLosslessDecoder::openFileStream(FILE* fp, const std::string& hintName) {
@@ -1119,15 +1371,15 @@ int NativeLosslessDecoder::readDsdFramesInt32(int32_t* outStereoInt32, int maxFr
             return 0;
         }
 
-        size_t expectedFrames = (bytesToConsume * 8) / static_cast<size_t>(decimation);
-        if (dsdPcmFloatBuf.size() < expectedFrames * 2) {
-            dsdPcmFloatBuf.resize(expectedFrames * 2);
+        size_t expectedFrames = (bytesToConsume * 8) / static_cast<size_t>(decimation) + 8;
+        if (dsdPcmDoubleBuf.size() < expectedFrames * 2) {
+            dsdPcmDoubleBuf.resize(expectedFrames * 2);
         }
-        int produced = dsdDecoder.convertDsdToPcm(ptrL, ptrR, static_cast<int>(bytesToConsume),
-                                                  dsdPcmFloatBuf.data(), decimation);
+        int produced = dsdDecoder.convertDsdToPcmDouble(ptrL, ptrR, static_cast<int>(bytesToConsume),
+                                                        dsdPcmDoubleBuf.data(), decimation);
         for (int i = 0; i < produced * 2; ++i) {
-            float clamped = std::clamp(dsdPcmFloatBuf[i], -1.0f, 1.0f);
-            outStereoInt32[i] = static_cast<int32_t>(std::llround(static_cast<double>(clamped) * 2147483647.0));
+            double clamped = std::clamp(dsdPcmDoubleBuf[i], -1.0, 1.0);
+            outStereoInt32[i] = static_cast<int32_t>(std::llround(clamped * 2147483647.0));
         }
         dsdBufferedOffset += bytesToConsume;
         return produced;

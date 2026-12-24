@@ -25,6 +25,7 @@ class HiresiaApplication : Application() {
         // Initialize Settings Repository early and apply saved DayNight theme before any Activity starts
         AudioSettingsRepository.init(this)
         AudioSettingsRepository.applyThemeMode()
+        com.hiresia.audioplayer.streaming.StreamingRepository.init(this)
 
         createNotificationChannel()
 

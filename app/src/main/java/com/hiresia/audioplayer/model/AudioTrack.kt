@@ -33,13 +33,37 @@ data class AudioTrack(
     var lastTimePlayed: Long = 0L,
     val originGroupName: String = ""
 ) {
+    val isOnlineSource: Boolean
+        get() = path.startsWith("http://", true) ||
+            path.startsWith("https://", true)
+
+    fun getSourceLabel(isEnglish: Boolean = false): String {
+        val p = path.lowercase()
+        val rp = rawPath.lowercase()
+        return when {
+            rp.startsWith("gdrive://") -> "Google Drive"
+            rp.startsWith("openfolder://") -> "Folder URL"
+            rp.startsWith("ia://") -> "Archive"
+            rp.startsWith("jellyfin://") -> "Jellyfin"
+            rp.startsWith("subsonic://") -> "Subsonic"
+            rp.startsWith("live://") -> "Radio"
+            p.startsWith("http://") || p.startsWith("https://") -> "Stream"
+            else -> if (isEnglish) "Local" else "Lokal"
+        }
+    }
+
     val technicalFormatString: String
         get() {
             return if (isDsd) {
-                "DSD$dsdRate / 1-bit / ${String.format("%.2f", (dsdRate * 44.1) / 1000.0)} MHz"
+                val rate = if (dsdRate > 0) dsdRate else 64
+                "DSD$rate / 1-bit / ${String.format(java.util.Locale.US, "%.2f", (rate * 44.1) / 1000.0)} MHz"
             } else {
                 val rateKhz = sampleRate / 1000.0
-                val rateStr = if (rateKhz % 1.0 == 0.0) "${rateKhz.toInt()} kHz" else "$rateKhz kHz"
+                val rateStr = if (sampleRate % 1000 == 0) {
+                    "${sampleRate / 1000} kHz"
+                } else {
+                    "${String.format(java.util.Locale.US, "%.1f", rateKhz).removeSuffix(".0")} kHz"
+                }
                 "$format $rateStr / $bitDepth-bit"
             }
         }

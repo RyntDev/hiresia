@@ -31,12 +31,18 @@ object AudioUtilsJNI {
     @JvmStatic external fun AudioServer_isPlaying(): Boolean
     @JvmStatic external fun AudioServer_getCurrentPosition(): Long
     @JvmStatic external fun AudioServer_getTotalLengthMillisecondsOfCurrentTrack(): Long
+    @JvmStatic external fun AudioServer_updateDuration(durationMs: Long)
+    @JvmStatic external fun AudioServer_scheduleGaplessTransition(nextDurationMs: Long): Boolean
+    @JvmStatic external fun AudioServer_cancelGaplessTransition()
+    @JvmStatic external fun AudioServer_consumeGaplessTransitionCompleted(): Boolean
 
     // USB DAC Direct Driver (Bit-Perfect)
     @JvmStatic external fun AudioServer_InitUSBDevice(fd: Int, vid: Int, pid: Int, deviceName: String): Boolean
     @JvmStatic external fun AudioServer_InitUSBDeviceByName(fd: Int, vid: Int, pid: Int, deviceName: String, rawDesc: ByteArray): Boolean
     @JvmStatic external fun AudioServer_isUSBConnected(): Boolean
     @JvmStatic external fun AudioServer_isUSBUAC2(): Boolean
+    @JvmStatic external fun AudioServer_isUSBNativeDsdSupported(): Boolean
+    @JvmStatic external fun AudioServer_isUSBNativeDsdActive(): Boolean
     @JvmStatic external fun AudioServer_getUSBDeviceName(): String
     @JvmStatic external fun AudioServer_getUSBSupportedSampleRates(): IntArray
     @JvmStatic external fun AudioServer_USBAudioDeviceWasDetached()
@@ -83,6 +89,15 @@ object AudioUtilsJNI {
     @JvmStatic external fun AudioServer_setDsdMode(mode: Int)
     @JvmStatic external fun AudioServer_getDsdMode(): Int
 
+    // Honest Real-Time Signal Path Telemetry
+    @JvmStatic external fun AudioServer_isDspProcessingActive(): Boolean
+    @JvmStatic external fun AudioServer_isResamplingActive(): Boolean
+    @JvmStatic external fun AudioServer_isDownQuantizing(): Boolean
+    @JvmStatic external fun AudioServer_isActuallyBitPerfect(): Boolean
+    @JvmStatic external fun AudioServer_getActualOutputBitDepth(): Int
+    @JvmStatic external fun AudioServer_getActualOutputFormatCode(): Int
+    @JvmStatic external fun AudioServer_getActualUsbSubslotBytes(): Int
+
     // 10-Band Graphic Equalizer
     @JvmStatic external fun AudioServer_setUseGraphicEQ(enable: Boolean)
     @JvmStatic external fun AudioServer_getUseGraphicEQ(): Boolean
@@ -126,6 +141,7 @@ object AudioUtilsJNI {
     // Native C++ Lossless Decoder (FLAC / WAV / DSF / DFF — bypasses Android MediaCodec)
     @JvmStatic external fun AudioServer_nativeDecoderOpenPath(path: String): Boolean
     @JvmStatic external fun AudioServer_nativeDecoderOpenFd(fd: Int, hintName: String): Boolean
+    @JvmStatic external fun AudioServer_nativeDecoderOpenStreamFd(fd: Int, hintName: String): Boolean
     @JvmStatic external fun AudioServer_nativeDecoderGetSampleRate(): Int
     @JvmStatic external fun AudioServer_nativeDecoderGetBitDepth(): Int
     @JvmStatic external fun AudioServer_nativeDecoderGetChannels(): Int

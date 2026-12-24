@@ -13,14 +13,14 @@ android {
         applicationId = "com.hiresia.audioplayer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1000
-        versionName = "1.0.0"
+        versionCode = 1150
+        versionName = "1.1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         externalNativeBuild {
             cmake {
-                cppFlags += "-std=c++20 -O3 -fvisibility=hidden -ffast-math"
+                cppFlags += "-std=c++20 -O3 -fvisibility=hidden -fno-math-errno -fno-trapping-math"
                 arguments += "-DANDROID_STL=c++_shared"
             }
         }

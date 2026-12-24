@@ -426,6 +426,80 @@ object QueueManager {
     }
 
     /**
+     * Non-destructively peeks at the next track that will naturally follow the current track.
+     * Used by the native engine for 0.000 ms sample-accurate gapless transitions.
+     */
+    fun peekNextTrack(): AudioTrack? {
+        if (SleepTimerManager.isPendingStopAtTrackEnd()) return null
+        val allGroups = _groups.value
+        if (allGroups.isEmpty()) return null
+
+        val repeatMode = AudioPlayerController.playbackState.value.repeatMode
+        if (repeatMode == RepeatMode.ONE) {
+            return _currentTrack.value
+        }
+
+        val curGIndex = currentGroupIndex.coerceIn(0, allGroups.size - 1)
+        val curGroup = allGroups[curGIndex]
+        if (currentTrackIndexInGroup + 1 < curGroup.tracks.size) {
+            return curGroup.tracks[currentTrackIndexInGroup + 1]
+        }
+        if (curGIndex + 1 < allGroups.size) {
+            val nextG = allGroups[curGIndex + 1]
+            if (nextG.tracks.isNotEmpty()) return nextG.tracks[0]
+        }
+        if (repeatMode == RepeatMode.ALL && allGroups[0].tracks.isNotEmpty()) {
+            return allGroups[0].tracks[0]
+        }
+        return null
+    }
+
+    /**
+     * Advances queue pointers when the native audio engine crosses a scheduled gapless boundary
+     * (without restarting or flushing the audio pipeline).
+     */
+    fun commitGaplessAdvance(expectedTrack: AudioTrack): Boolean {
+        val allGroups = _groups.value
+        if (allGroups.isEmpty()) return false
+
+        val repeatMode = AudioPlayerController.playbackState.value.repeatMode
+        if (repeatMode == RepeatMode.ONE) {
+            val cur = _currentTrack.value
+            return cur != null && cur.path == expectedTrack.path
+        }
+
+        val curGIndex = currentGroupIndex.coerceIn(0, allGroups.size - 1)
+        val curGroup = allGroups[curGIndex]
+        if (currentTrackIndexInGroup + 1 < curGroup.tracks.size &&
+            curGroup.tracks[currentTrackIndexInGroup + 1].path == expectedTrack.path
+        ) {
+            currentTrackIndexInGroup++
+            _currentTrack.value = curGroup.tracks[currentTrackIndexInGroup]
+            return true
+        }
+        if (curGIndex + 1 < allGroups.size) {
+            val nextG = allGroups[curGIndex + 1]
+            if (nextG.tracks.isNotEmpty() && nextG.tracks[0].path == expectedTrack.path) {
+                currentGroupIndex = curGIndex + 1
+                currentTrackIndexInGroup = 0
+                _currentGroup.value = nextG
+                _currentTrack.value = nextG.tracks[0]
+                return true
+            }
+        }
+        if (repeatMode == RepeatMode.ALL && allGroups[0].tracks.isNotEmpty() &&
+            allGroups[0].tracks[0].path == expectedTrack.path
+        ) {
+            currentGroupIndex = 0
+            currentTrackIndexInGroup = 0
+            _currentGroup.value = allGroups[0]
+            _currentTrack.value = allGroups[0].tracks[0]
+            return true
+        }
+        return false
+    }
+
+    /**
      * Called when a track naturally reaches completion.
      */
     fun onTrackFinished() {

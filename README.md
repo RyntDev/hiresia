@@ -30,9 +30,10 @@ Powered by a custom **C++20 NDK native audio engine** (`libusbaudioengine.so`) w
 - **DSD & DoP 1.1 Engine** — Choose between **Native DSD**, **DoP 1.1** (`0x05/0xFA` markers), or high-precision FIR **DSD-to-PCM** decimation.
 - **64-Bit Audiophile DSP Suite** — 10-band Orfanidis symmetrical Parametric EQ (`-15 dB` to `+15 dB`) with AutoEQ text import, dynamic **AutoGain** anti-clipping, Bauer / Chu-Moy **Binaural Crossfeed**, Channel Balance, **TPDF Dither**, and **ReplayGain**.
 - **Audiophile Volume System** — Hardware DAC, Software, Auto, and Fixed line-out modes with Linear, Perceptual Cubic, and Logarithmic (`-96 dB` to `0 dB`) curves plus built-in DAC hearing safety limits.
-- **Signal Path Inspector & Stereo VU Meter** — Real-time audio pipeline bottom sheet and LED bargraph stereo VU meter (`VUMeterView`).
+- **Honest Real-Time Signal Path Inspector & Stereo VU Meter** — Live C++ telemetry bottom sheet (`AudioOutputBottomSheet`) and stereo VU meter (`VUMeterView`) that only display `Bit-Perfect` when truly running bit-exact USB Direct (`usbdevfs`) with bypassed DSP and native sample-rate lock (honestly reporting `AAudio Float`, `64-Bit DSP`, or `64-Bit Sinc` otherwise).
+- **Legal Open & Self-Hosted Streaming (`Stream` Tab)** — Unified streaming hub supporting **Internet Archive** Lossless 16/24-bit FLAC albums, **Radio Browser (CC0)** + curated Hi-Res FLAC radio stations, **Google Drive** multi-link public folders/files, **Open HTTP/WebDAV** folders, **Jellyfin**, **OpenSubsonic / Navidrome** (`format=raw`), and **Custom Hi-Res URLs** with smart range-caching.
 - **Fast SQLite Library & Live Lyrics** — Indexed SQLite library (`Folder`, `Song`, `Album`, `Artist`, `Genre`, `Composer`, `Playlist`), album-grouped Queue, Sleep Timer, Lockscreen `MediaSession`, Home Widget, and HTTPS synced lyrics via [LRCLIB](https://lrclib.net/).
-- **Obsidian Gold UI & Instant Bilingual Support** — Ships with **Obsidian Gold (Dark)**, **Zest Light**, and **Aegean Light** palettes plus instant in-app **English ↔ Bahasa Indonesia** switching.
+- **Borderless Obsidian Gold UI & Instant Bilingual Support** — Artwork-first, zero-border design across **Obsidian Gold (Dark)**, **Zest Light**, and **Aegean Light** palettes with instant in-app **English ↔ Bahasa Indonesia** switching.
 
 > For the complete technical breakdown of every module and setting, see **[FEATURES.md](FEATURES.md)**.
 
@@ -69,14 +70,16 @@ cd hiresia
 
 ## Privacy & Network
 
-Hiresia works **100% offline** for local audio playback with **zero accounts, analytics, or telemetry**. `android:usesCleartextTraffic="false"` is enforced app-wide. When you request online synced lyrics, `LiveLyricsManager` sends only the track **title**, **artist**, and **duration** over HTTPS to [LRCLIB](https://lrclib.net/).
+Hiresia works **100% offline** for local audio playback with **zero accounts, analytics, or telemetry**. All public services (LRCLIB synced lyrics, Internet Archive, Radio Browser, Google Drive) connect over **HTTPS**. Cleartext HTTP is permitted via `network_security_config.xml` solely so users can connect to self-hosted LAN servers (Navidrome, Jellyfin, OpenSubsonic, WebDAV) and official Icecast FLAC radio streams they explicitly choose. When requesting online synced lyrics, `LiveLyricsManager` sends only the track **title**, **artist**, and **duration** over HTTPS to [LRCLIB](https://lrclib.net/).
 
 ---
 
-## Feedback & Support
+## Feedback, Contact & Copyright
 
+- **Direct Contact (Support, Legal / Takedown Requests):** [rynodev2@gmail.com](mailto:rynodev2@gmail.com)
 - **Found a bug or have an idea?** Open a [GitHub Issue](../../issues) or submit a private report (with optional screenshots/audio samples up to 10 MB, no GitHub account needed) via the **[Bug Report & Feedback Form](https://docs.google.com/forms/d/e/1FAIpQLSfe809fZb4Sg_37t5HjpQ0gW2WjYzNYuhyE4QPkKRHKc0DDBw/viewform)**.
 - **Support Development:** [Support RyntDev on SociaBuzz](https://sociabuzz.com/rynodev/tribe)
+- **Disclaimer & Modular Streaming Providers:** Hiresia is an open-source audio player that does **not** host, redistribute, or store copyrighted media files. All online streaming integrations are strictly isolated inside `app/src/main/java/com/hiresia/audioplayer/streaming/` and registered through `StreamingModuleRegistry.kt`. If you are a rights holder or service operator requesting modification or removal of a specific integration, please email **[rynodev2@gmail.com](mailto:rynodev2@gmail.com)** and we will respond promptly.
 
 ---
 

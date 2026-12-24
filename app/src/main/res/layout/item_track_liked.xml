@@ -65,7 +65,7 @@
         android:id="@+id/btnTrackLikedHeart"
         android:layout_width="40dp"
         android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/ripple_circle"
         android:src="@drawable/ic_card_heart"
         app:tint="@color/lime_primary"
         android:contentDescription="Disukai" />

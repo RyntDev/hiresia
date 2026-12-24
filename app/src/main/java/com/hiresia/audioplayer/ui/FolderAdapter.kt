@@ -53,7 +53,13 @@ class FolderAdapter(
             holder.binding.tvFolderBadge.visibility = View.VISIBLE
             val formatStr = track?.technicalFormatString ?: item.name.substringAfterLast('.').uppercase()
             holder.binding.tvFolderBadge.text = formatStr
-            holder.binding.tvFolderBadge.setTextColor(ContextCompat.getColor(context, R.color.cyan_accent))
+            FormatBadgeStyler.applyBadge(
+                view = holder.binding.tvFolderBadge,
+                format = track?.format ?: item.name.substringAfterLast('.'),
+                sampleRate = track?.sampleRate ?: 44100,
+                bitDepth = track?.bitDepth ?: 16,
+                isDsd = track?.isDsd ?: false
+            )
         }
 
         holder.binding.btnFolderMenu.setOnClickListener {

@@ -106,15 +106,15 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
 
-        // 2. Driver Hi-Res Langsung (Lewati Sistem)
+        // 2. Driver Hi-Res AAudio (Rate Native Bila Didukung)
         binding.switchHiResDriver.isChecked = AudioSettingsRepository.isHiResDriverEnabled
         binding.switchHiResDriver.setOnCheckedChangeListener { _, isChecked ->
             AudioPlayerController.setHiResDriverMode(isChecked)
             updatePipelinePreview()
             val msg = if (isChecked) {
-                tr("Driver Hi-Res Langsung diaktifkan (lewati AudioFlinger)", "Direct Hi-Res Driver enabled (AudioFlinger bypassed)")
+                tr("Mode Hi-Res AAudio diaktifkan (rate native bila didukung perangkat)", "Hi-Res AAudio mode enabled (native rate when supported by device)")
             } else {
-                tr("Driver Hi-Res Langsung dinonaktifkan", "Direct Hi-Res Driver disabled")
+                tr("Mode Hi-Res AAudio dinonaktifkan", "Hi-Res AAudio mode disabled")
             }
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
@@ -352,19 +352,19 @@ class SettingsActivity : AppCompatActivity() {
 
         val scheme = AudioSettingsRepository.getCurrentScheme()
         binding.tvAccentColorDesc.text = when (AudioSettingsRepository.paletteIndex) {
-            AudioSettingsRepository.PALETTE_D_OBSIDIAN_GOLD -> tr("Obsidian Gold (Gelap)", "Obsidian Gold (Dark)")
+            AudioSettingsRepository.PALETTE_D_OBSIDIAN_GOLD -> tr("Obsidian Gold", "Obsidian Gold")
             AudioSettingsRepository.PALETTE_C_AEGEAN -> tr("Aegean Terang", "Aegean Light")
             else -> tr("Zest Terang", "Zest Light")
         }
-        binding.tvAccentColorDesc.setTextColor(scheme.accent)
+        binding.tvAccentColorDesc.setTextColor(scheme.muted)
 
         binding.tvLanguageDesc.text = if (AudioSettingsRepository.isEnglish) "English" else "Bahasa Indonesia"
-        binding.tvLanguageDesc.setTextColor(scheme.accent)
+        binding.tvLanguageDesc.setTextColor(scheme.muted)
 
         val ver = getAppVersionName()
         binding.tvAppInfo.text = tr(
-            "Hiresia v$ver\nMesin Audio Native Hi-Res Bit-Perfect\nDikembangkan oleh RyntDev · Lisensi MIT",
-            "Hiresia v$ver\nBit-Perfect Native Hi-Res Audio Engine\nDeveloped by RyntDev · MIT License"
+            "Hiresia v$ver · RyntDev · Lisensi MIT",
+            "Hiresia v$ver · RyntDev · MIT License"
         )
 
         updateEqualizerSummaryText()
@@ -452,7 +452,7 @@ class SettingsActivity : AppCompatActivity() {
 
         if (AudioSettingsRepository.isObsidianGold) {
             binding.root.setBackgroundResource(R.drawable.bg_obsidian_ambient)
-            window.statusBarColor = Color.parseColor("#2E2E30")
+            window.statusBarColor = scheme.page
             window.navigationBarColor = scheme.page
         } else {
             binding.root.setBackgroundColor(scheme.page)
@@ -462,35 +462,32 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.tvSettingsTitle.setTextColor(scheme.text)
         binding.btnBack.imageTintList = ColorStateList.valueOf(scheme.text)
-        binding.divHeaderTop.setBackgroundColor(scheme.line)
 
-        val container = binding.layoutSettingsContainer
-        for (i in 0 until container.childCount) {
-            val child = container.getChildAt(i)
-            if (child.tag == "section_divider" || child.tag == "divider") {
-                child.setBackgroundColor(scheme.line)
-            }
-        }
+        val surfaceCsl = ColorStateList.valueOf(scheme.surface)
+        binding.cardGroupPustaka.backgroundTintList = surfaceCsl
+        binding.cardGroupPemutaran.backgroundTintList = surfaceCsl
+        binding.cardGroupAudio.backgroundTintList = surfaceCsl
+        binding.cardGroupTampilan.backgroundTintList = surfaceCsl
+        binding.cardGroupTentang.backgroundTintList = surfaceCsl
+        binding.cardPipelinePreview.backgroundTintList = ColorStateList.valueOf(scheme.surface2)
 
-        val headers = listOf(
+        val sectionHeaders = listOf(
             binding.tvSectionPustaka,
             binding.tvSectionPemutaran,
             binding.tvSectionAudio,
             binding.tvSectionPipeline,
-            binding.tvSectionVolume,
             binding.tvSectionTampilan,
             binding.tvSectionDukungan,
             binding.tvSectionTentang
         )
-        headers.forEach { it.setTextColor(accent) }
+        sectionHeaders.forEach { it.setTextColor(scheme.muted) }
 
+        binding.tvSectionVolume.setTextColor(scheme.text)
+        binding.ivVolumeCategoryChevron.imageTintList = ColorStateList.valueOf(scheme.muted)
         binding.tvPipelineChainPreview.setTextColor(scheme.text)
-        binding.tvUsbDsdModeDesc.setTextColor(accent)
-        binding.ivVolumeCategoryChevron.imageTintList = ColorStateList.valueOf(accent)
-        binding.tvAccentColorDesc.setTextColor(accent)
-        binding.tvLanguageDesc.setTextColor(accent)
-        binding.tvReportFeedbackDesc.setTextColor(accent)
-        binding.tvGithubReleasesDesc.setTextColor(accent)
+        binding.tvUsbDsdModeDesc.setTextColor(scheme.muted)
+        binding.tvAccentColorDesc.setTextColor(scheme.muted)
+        binding.tvLanguageDesc.setTextColor(scheme.muted)
 
         val uncheckedTrack = if (AudioSettingsRepository.themeMode == AudioSettingsRepository.THEME_MODE_DARK) {
             Color.parseColor("#3A3A3D")

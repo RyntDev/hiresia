@@ -350,7 +350,7 @@ class VolumeSettingsActivity : AppCompatActivity() {
 
         if (AudioSettingsRepository.isObsidianGold) {
             binding.root.setBackgroundResource(com.hiresia.audioplayer.R.drawable.bg_obsidian_ambient)
-            window.statusBarColor = Color.parseColor("#2E2E30")
+            window.statusBarColor = scheme.page
             window.navigationBarColor = scheme.page
         } else {
             binding.root.setBackgroundColor(scheme.page)
@@ -369,7 +369,7 @@ class VolumeSettingsActivity : AppCompatActivity() {
             binding.tvSubSectionVolHardware,
             binding.tvSubSectionVolDsp
         )
-        headers.forEach { it.setTextColor(accent) }
+        headers.forEach { it.setTextColor(scheme.muted) }
         binding.tvActiveVolumeLevelBadge.setTextColor(accent)
         binding.tvActiveVolumeModeTitle.setTextColor(scheme.text)
 

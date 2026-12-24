@@ -4,37 +4,48 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@drawable/bg_card_dark_item"
-    android:layout_marginBottom="14dp"
-    android:padding="8dp">
+    android:layout_marginBottom="18dp">
 
-    <!-- Group Header Row -->
+    <!-- Flat Editorial Group Header Row (Zero wrapper card clutter) -->
     <LinearLayout
         android:id="@+id/layoutGroupHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="4dp">
+        android:paddingTop="6dp"
+        android:paddingBottom="8dp">
 
-        <!-- Drag Handle (36dp touch target around 20dp icon) -->
+        <!-- Drag Handle (36dp touch target) -->
         <ImageView
             android:id="@+id/ivGroupDragHandle"
-            android:layout_width="36dp"
+            android:layout_width="32dp"
             android:layout_height="36dp"
-            android:padding="8dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_drag_handle"
             app:tint="@color/text_secondary"
-            android:layout_marginEnd="4dp"
+            android:alpha="0.5"
             android:contentDescription="Geser urutan grup" />
 
-        <!-- Group Thumbnail -->
-        <ImageView
-            android:id="@+id/ivGroupThumb"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:scaleType="centerCrop" />
+        <!-- Rounded Group Thumbnail -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="@color/surface_card">
+
+            <ImageView
+                android:id="@+id/ivGroupThumb"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop" />
+
+        </androidx.cardview.widget.CardView>
 
         <!-- Title & Subtitle -->
         <LinearLayout
@@ -43,7 +54,7 @@
             android:layout_weight="1"
             android:orientation="vertical"
             android:layout_marginStart="12dp"
-            android:layout_marginEnd="8dp">
+            android:layout_marginEnd="6dp">
 
             <TextView
                 android:id="@+id/tvGroupTitle"
@@ -51,7 +62,7 @@
                 android:layout_height="wrap_content"
                 android:text="Playlist A"
                 android:textColor="@color/text_primary"
-                android:textSize="15sp"
+                android:textSize="14.5sp"
                 android:fontFamily="sans-serif-bold"
                 android:singleLine="true"
                 android:ellipsize="end" />
@@ -60,31 +71,33 @@
                 android:id="@+id/tvGroupSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Playlist  4 lagu"
+                android:text="Playlist · 4 lagu"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp"
                 android:fontFamily="sans-serif"
-                android:layout_marginTop="2dp" />
+                android:layout_marginTop="1dp" />
 
         </LinearLayout>
 
         <!-- Chevron Expand/Collapse -->
         <ImageView
             android:id="@+id/ivGroupChevron"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:src="@drawable/ic_chevron_down"
             app:tint="@color/text_secondary"
-            android:layout_marginEnd="8dp" />
+            android:alpha="0.65"
+            android:layout_marginEnd="4dp" />
 
         <!-- 3-Dots Menu -->
         <ImageButton
             android:id="@+id/btnGroupMenu"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/ripple_circle"
             android:src="@drawable/ic_more_vert"
             app:tint="@color/text_secondary"
+            android:alpha="0.68"
             android:contentDescription="Opsi grup" />
 
     </LinearLayout>
@@ -95,7 +108,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="6dp">
+        android:paddingTop="2dp">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvGroupTracks"
@@ -110,11 +123,11 @@
             android:layout_height="wrap_content"
             android:text="+ Tambah lagu"
             android:textColor="@color/lime_primary"
-            android:textSize="13sp"
-            android:fontFamily="sans-serif-bold"
-            android:paddingStart="12dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="6dp"
+            android:textSize="12.5sp"
+            android:fontFamily="sans-serif-medium"
+            android:paddingStart="8dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="4dp"
             android:background="?attr/selectableItemBackground"
             android:visibility="gone" />
 

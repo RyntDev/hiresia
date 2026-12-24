@@ -41,6 +41,7 @@ import com.hiresia.audioplayer.R
 import com.hiresia.audioplayer.database.HiresiaLibraryDatabase
 import com.hiresia.audioplayer.databinding.ActivityMainBinding
 import com.hiresia.audioplayer.databinding.BottomSheetAddQueueBinding
+import com.hiresia.audioplayer.databinding.BottomSheetAddStreamQueueBinding
 import com.hiresia.audioplayer.databinding.DialogLibraryFoldersBinding
 import com.hiresia.audioplayer.databinding.DialogQuickTracksBinding
 import com.hiresia.audioplayer.databinding.DialogScanLoadingBinding
@@ -64,8 +65,11 @@ import com.hiresia.audioplayer.repository.StoragePathUtils
 import com.hiresia.audioplayer.ui.QueueGroupAdapter
 import com.hiresia.audioplayer.usb.UsbAudioDeviceManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Calendar
@@ -74,6 +78,8 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private val streamBinding get() = binding.streamingTab
+    private val albumBinding get() = binding.streamAlbumDetail
     private lateinit var trackAdapter: TrackAdapter
     private lateinit var searchAdapter: TrackAdapter
     private lateinit var albumAdapter: AlbumAdapter
@@ -88,22 +94,42 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeAlbumCarouselAdapter: HomeAlbumCarouselAdapter
     private lateinit var homeArtistCarouselAdapter: HomeArtistCarouselAdapter
     private lateinit var liveLyricsAdapter: LiveLyricsAdapter
+    private lateinit var streamingStationAdapter: StreamingStationAdapter
+    private lateinit var serverTrackAdapter: TrackAdapter
+    private lateinit var serverAlbumAdapter: StreamingAlbumAdapter
+    private lateinit var exploreYtAdapter: StreamingTrackCardAdapter
+    private lateinit var exploreSaavnAdapter: StreamingTrackCardAdapter
+    private lateinit var exploreAudiusAdapter: StreamingTrackCardAdapter
+    private lateinit var exploreFlacAlbumAdapter: StreamingAlbumAdapter
+    private lateinit var exploreRadioAdapter: StreamingStationAdapter
+    private lateinit var ytMusicTrackAdapter: TrackAdapter
+    private lateinit var flacArchiveGridAdapter: StreamingAlbumAdapter
+    private lateinit var audiusTrackAdapter: TrackAdapter
+    private lateinit var streamSearchAlbumAdapter: StreamingAlbumAdapter
+    private lateinit var streamSearchTrackAdapter: TrackAdapter
+    private lateinit var streamSearchRadioAdapter: StreamingStationAdapter
+    private lateinit var streamAlbumTrackAdapter: TrackAdapter
     private var currentLyricsTrackId: Long? = null
     private val selectedNewPlaylistTracks = mutableListOf<AudioTrack>()
     private var currentOpenedPlaylist: UserPlaylist? = null
     private var currentOpenedCollectionTitle: String? = null
+    private var currentOpenedStreamAlbum: com.hiresia.audioplayer.streaming.StreamingAlbum? = null
+    private var currentStreamAlbumTracks = listOf<AudioTrack>()
     private var heroAutoSlideJob: kotlinx.coroutines.Job? = null
+    private var streamSearchDebounceJob: kotlinx.coroutines.Job? = null
 
     private var isUserTrackingSeekBar = false
     private var allTracks = listOf<AudioTrack>()
     private var currentHeroTrack: AudioTrack? = null
 
     private var displayedTrackId: Long = -1L
+    private var displayedTrackMetaKey: String = ""
+    private var displayedFormatKey: String = ""
     private var displayedLiked: Boolean? = null
     private var displayedIsPlaying: Boolean? = null
     private var displayedRepeatMode: RepeatMode? = null
     private var displayedOutputDevice: String? = null
-    private var displayedBitPerfect: Boolean? = null
+    private var displayedSignalBadge: String? = null
     private var displayedPositionSec: Long = -1L
     private var lastAppliedPaletteIndex: Int = -1
     private var lastAppliedThemeMode: Int = -1
@@ -111,12 +137,26 @@ class MainActivity : AppCompatActivity() {
     private var nowPlayingTopBarColor: Int? = null
     private var nowPlayingBottomBarColor: Int? = null
 
+    enum class StreamingSubTab {
+        EXPLORE, FLAC_ARCHIVE, RADIO, SERVER, CUSTOM
+    }
+    private var currentStreamingSubTab = StreamingSubTab.EXPLORE
+    private var currentServerTracks = listOf<AudioTrack>()
+    private var currentRadioStations = listOf<com.hiresia.audioplayer.streaming.StreamingStation>()
+    private var explorePopularTracks = listOf<AudioTrack>()
+    private var exploreFlacAlbums = listOf<com.hiresia.audioplayer.streaming.StreamingAlbum>()
+    private var flacArchiveAlbums = listOf<com.hiresia.audioplayer.streaming.StreamingAlbum>()
+    private var streamSearchTracks = listOf<AudioTrack>()
+    private var selectedRadioCategory = "Hi-Res FLAC"
+    private var selectedFlacTopic = "Netlabels"
+    private var isExploreLoaded = false
+
     enum class LibraryTab {
         LAGU, ALBUM, ARTIS, FOLDER
     }
 
     enum class MainNavTab {
-        BERANDA, ANTREAN, CARI, PUSTAKA
+        BERANDA, STREAM, ANTREAN, CARI, PUSTAKA
     }
 
     private var currentNavTab = MainNavTab.BERANDA
@@ -174,6 +214,7 @@ class MainActivity : AppCompatActivity() {
         setupBottomNavigation()
         setupAdapters()
         setupHomeInteractions()
+        setupStreamingScreen()
         setupQueueInteractions()
         setupLibraryTabs()
         setupSearch()
@@ -256,11 +297,7 @@ class MainActivity : AppCompatActivity() {
             applyDynamicThemeAndAccent()
         } else {
             syncSystemBarColors()
-            binding.tvNowPlayingEqText.text = if (AudioSettingsRepository.isGraphicEqEnabled) {
-                "EQ · ${AppLanguageManager.translateString(AudioSettingsRepository.activeEqPresetName)}"
-            } else {
-                tr("EQ · Mati", "EQ · Off")
-            }
+            updateNowPlayingEqUi()
         }
         startHeroAutoSlideTimer()
     }
@@ -283,6 +320,7 @@ class MainActivity : AppCompatActivity() {
     * ------------------------------------------------------------- */
     private fun setupBottomNavigation() {
         binding.btnNavBeranda.setOnClickListener { switchNavTab(MainNavTab.BERANDA) }
+        binding.btnNavStream.setOnClickListener { switchNavTab(MainNavTab.STREAM) }
         binding.btnNavAntrean.setOnClickListener { switchNavTab(MainNavTab.ANTREAN) }
         binding.btnNavCari.setOnClickListener { switchNavTab(MainNavTab.CARI) }
         binding.btnNavPustaka.setOnClickListener { switchNavTab(MainNavTab.PUSTAKA) }
@@ -293,6 +331,8 @@ class MainActivity : AppCompatActivity() {
         val targetView = when {
             tab == MainNavTab.BERANDA && (currentOpenedPlaylist != null || currentOpenedCollectionTitle != null) -> binding.viewPlaylistDetail
             tab == MainNavTab.BERANDA -> binding.viewHome
+            tab == MainNavTab.STREAM && currentOpenedStreamAlbum != null -> albumBinding.root
+            tab == MainNavTab.STREAM -> streamBinding.root
             tab == MainNavTab.ANTREAN -> binding.viewQueue
             tab == MainNavTab.CARI -> binding.viewSearch
             tab == MainNavTab.PUSTAKA -> binding.viewLibrary
@@ -311,7 +351,9 @@ class MainActivity : AppCompatActivity() {
             binding.viewLibrary,
             binding.viewDisukai,
             binding.viewTerakhir,
-            binding.viewNewPlaylist
+            binding.viewNewPlaylist,
+            streamBinding.root,
+            albumBinding.root
         )
 
         for (v in allPages) {
@@ -351,67 +393,42 @@ class MainActivity : AppCompatActivity() {
             binding.layoutMiniPlayer.visibility = View.VISIBLE
         }
 
-        // Floating Pill Bottom Navigation styling (Obsidian Gold vs Aegean vs Zest)
+        // Slim Docked Bottom Navigation styling (Zero floating pills, stable 5-tab grid)
+        val scheme = AudioSettingsRepository.getCurrentScheme()
         val isObsidian = AudioSettingsRepository.isObsidianGold
-        val isAegean = AudioSettingsRepository.paletteIndex == AudioSettingsRepository.PALETTE_C_AEGEAN
-        val navBarBg = when {
-            isObsidian -> android.graphics.Color.parseColor("#1E1E20")
-            isAegean -> android.graphics.Color.parseColor("#14263B")
-            else -> android.graphics.Color.parseColor("#182E20")
-        }
-        val activePillBg = when {
-            isObsidian -> android.graphics.Color.parseColor("#F3EAC3")
-            isAegean -> android.graphics.Color.parseColor("#82C4FF")
-            else -> android.graphics.Color.parseColor("#C8EE6B")
-        }
-        val activeFg = when {
-            isObsidian -> android.graphics.Color.parseColor("#14130F")
-            isAegean -> android.graphics.Color.parseColor("#102033")
-            else -> android.graphics.Color.parseColor("#142318")
-        }
-        val inactiveFg = when {
-            isObsidian -> android.graphics.Color.parseColor("#D0D0D4")
-            isAegean -> android.graphics.Color.parseColor("#E8EEF5")
-            else -> android.graphics.Color.parseColor("#E8E6D9")
-        }
+        val navBarBg = if (isObsidian) android.graphics.Color.parseColor("#121213") else scheme.page
+        val activeFg = scheme.accent
+        val inactiveFg = if (isObsidian) android.graphics.Color.parseColor("#7D7D82") else scheme.muted
 
         binding.layoutBottomNavigation.backgroundTintList = ColorStateList.valueOf(navBarBg)
 
         fun styleNavTab(
-            container: android.widget.LinearLayout,
             icon: ImageView,
             label: TextView,
             isSelected: Boolean
         ) {
-            val lp = container.layoutParams as android.widget.LinearLayout.LayoutParams
-            if (isSelected) {
-                lp.width = android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-                lp.weight = 0f
-                container.layoutParams = lp
-                container.setBackgroundResource(R.drawable.bg_pill_lime)
-                container.backgroundTintList = ColorStateList.valueOf(activePillBg)
-                icon.setColorFilter(activeFg)
-                icon.imageTintList = ColorStateList.valueOf(activeFg)
-                label.setTextColor(activeFg)
-                label.visibility = View.VISIBLE
+            val fg = if (isSelected) activeFg else inactiveFg
+            icon.setColorFilter(fg)
+            icon.imageTintList = ColorStateList.valueOf(fg)
+            label.setTextColor(fg)
+            label.visibility = View.VISIBLE
+            label.typeface = if (isSelected) {
+                android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.NORMAL)
             } else {
-                lp.width = 0
-                lp.weight = 1f
-                container.layoutParams = lp
-                container.background = null
-                icon.setColorFilter(inactiveFg)
-                icon.imageTintList = ColorStateList.valueOf(inactiveFg)
-                label.visibility = View.GONE
+                android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
         }
 
-        styleNavTab(binding.btnNavBeranda, binding.ivNavBeranda, binding.tvNavBeranda, tab == MainNavTab.BERANDA)
-        styleNavTab(binding.btnNavAntrean, binding.ivNavAntrean, binding.tvNavAntrean, tab == MainNavTab.ANTREAN)
-        styleNavTab(binding.btnNavCari, binding.ivNavCari, binding.tvNavCari, tab == MainNavTab.CARI)
-        styleNavTab(binding.btnNavPustaka, binding.ivNavPustaka, binding.tvNavPustaka, tab == MainNavTab.PUSTAKA)
+        styleNavTab(binding.ivNavBeranda, binding.tvNavBeranda, tab == MainNavTab.BERANDA)
+        styleNavTab(binding.ivNavStream, binding.tvNavStream, tab == MainNavTab.STREAM)
+        styleNavTab(binding.ivNavAntrean, binding.tvNavAntrean, tab == MainNavTab.ANTREAN)
+        styleNavTab(binding.ivNavCari, binding.tvNavCari, tab == MainNavTab.CARI)
+        styleNavTab(binding.ivNavPustaka, binding.tvNavPustaka, tab == MainNavTab.PUSTAKA)
 
         if (tab == MainNavTab.BERANDA && currentOpenedPlaylist == null) {
             binding.viewHome.post { binding.viewHome.scrollTo(0, 0) }
+        } else if (tab == MainNavTab.STREAM) {
+            ensureExploreLoaded()
         } else if (tab == MainNavTab.ANTREAN) {
             refreshQueueView()
         } else if (tab == MainNavTab.PUSTAKA) {
@@ -446,14 +463,23 @@ class MainActivity : AppCompatActivity() {
         binding.layoutQueueBottomActions.setBackgroundColor(
             if (AudioSettingsRepository.isObsidianGold) android.graphics.Color.TRANSPARENT else scheme.page
         )
-        binding.btnMiniPlayPause.backgroundTintList = csl
-        binding.btnMiniPlayPause.imageTintList = onAccentCsl
-        binding.btnNowPlayingPlayPause.backgroundTintList = csl
-        binding.btnNowPlayingPlayPause.imageTintList = onAccentCsl
-        binding.sbNowPlaying.progressTintList = csl
-        binding.sbNowPlaying.thumbTintList = csl
+        binding.layoutMiniPlayer.backgroundTintList = ColorStateList.valueOf(
+            if (AudioSettingsRepository.isObsidianGold) android.graphics.Color.parseColor("#202023") else scheme.surface
+        )
+        binding.btnMiniPlayPause.backgroundTintList = null
+        binding.btnMiniPlayPause.imageTintList = textCsl
+        val npPrimaryFg = ColorStateList.valueOf(scheme.text)
+        val npPlayIconFg = ColorStateList.valueOf(scheme.page)
+        val npTrackBg = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(scheme.text, 56))
+        binding.btnNowPlayingPlayPause.backgroundTintList = npPrimaryFg
+        binding.btnNowPlayingPlayPause.imageTintList = npPlayIconFg
+        binding.btnNowPlayingPrev.imageTintList = npPrimaryFg
+        binding.btnNowPlayingNext.imageTintList = npPrimaryFg
+        binding.sbNowPlaying.progressTintList = npPrimaryFg
+        binding.sbNowPlaying.thumbTintList = npPrimaryFg
+        binding.sbNowPlaying.progressBackgroundTintList = npTrackBg
         binding.tvLyricsBadge.setTextColor(accent)
-        binding.layoutBitPerfectBadge.backgroundTintList = csl
+        binding.layoutBitPerfectBadge.backgroundTintList = null
 
         // Tint screen buttons & compound icons uniformly
         binding.btnDisukaiPlay.backgroundTintList = csl
@@ -476,19 +502,18 @@ class MainActivity : AppCompatActivity() {
         binding.btnFolderUp.imageTintList = csl
         binding.tvFolderBackLabel.setTextColor(accent)
         binding.tvFolderCurrentName.setTextColor(scheme.muted)
-        val glassCsl = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(scheme.surface, 182))
-        binding.ivNowPlayingVolumeIcon.imageTintList = csl
-        binding.ivNowPlayingEqIcon.imageTintList = csl
-        binding.ivNowPlayingQueueIcon.imageTintList = csl
-        binding.layoutAudioTelemetryPill.backgroundTintList = glassCsl
-        binding.btnNowPlayingVolumeRow.backgroundTintList = glassCsl
-        binding.btnNowPlayingEq.backgroundTintList = glassCsl
-        binding.btnNowPlayingQueue.backgroundTintList = glassCsl
-        binding.tvNowPlayingEqText.text = if (AudioSettingsRepository.isGraphicEqEnabled) {
-            "EQ · ${AppLanguageManager.translateString(AudioSettingsRepository.activeEqPresetName)}"
-        } else {
-            tr("EQ · Mati", "EQ · Off")
-        }
+        val mutedCsl = ColorStateList.valueOf(scheme.muted)
+        binding.ivNowPlayingVolumeIcon.imageTintList = mutedCsl
+        binding.tvNowPlayingVolumeLabel.setTextColor(scheme.muted)
+        binding.ivNowPlayingQueueIcon.imageTintList = mutedCsl
+        binding.tvNowPlayingQueueText.setTextColor(scheme.muted)
+        binding.layoutAudioTelemetryPill.backgroundTintList = null
+        binding.btnNowPlayingVolumeRow.backgroundTintList = null
+        binding.btnNowPlayingEq.backgroundTintList = null
+        binding.btnNowPlayingQueue.backgroundTintList = null
+        updateNowPlayingEqUi()
+        updateNowPlayingHeartUi(displayedLiked == true)
+        updateNowPlayingSignalStyle(AudioPlayerController.playbackState.value)
 
         // Apply selected language (Bahasa Indonesia / English) to all UI elements
         updateHomeGreeting()
@@ -551,44 +576,30 @@ class MainActivity : AppCompatActivity() {
         )
         bindHeroMixTrackUi(currentHeroTrack, animateDirection = 0)
 
-        // Lagu Disukai / Liked Songs Banner
-        if (isObsidian) {
-            binding.viewDisukaiBannerBg.baseColor = android.graphics.Color.parseColor("#FF5B3F")
-            binding.viewDisukaiBannerBg.endColor = android.graphics.Color.parseColor("#FF3D68")
-            binding.viewDisukaiBannerBg.arcColor = android.graphics.Color.parseColor("#33FF2E7E")
-            binding.layoutQuickDisukaiIcon.backgroundTintList = ColorStateList.valueOf(android.graphics.Color.parseColor("#F6F4EF"))
-            binding.ivQuickDisukaiIcon.setColorFilter(android.graphics.Color.parseColor("#FF2E7E"))
-            binding.ivQuickDisukaiIcon.imageTintList = ColorStateList.valueOf(android.graphics.Color.parseColor("#FF2E7E"))
-            binding.btnQuickDisukaiPlay.backgroundTintList = ColorStateList.valueOf(android.graphics.Color.parseColor("#14130F"))
-            binding.ivQuickDisukaiPlayIcon.imageTintList = ColorStateList.valueOf(android.graphics.Color.parseColor("#F3EAC3"))
-        } else {
-            val disukaiBase = android.graphics.Color.parseColor("#DF6E46")
-            val disukaiArc = android.graphics.Color.parseColor("#C95B34")
-            binding.viewDisukaiBannerBg.baseColor = disukaiBase
-            binding.viewDisukaiBannerBg.endColor = null
-            binding.viewDisukaiBannerBg.arcColor = disukaiArc
-            binding.layoutQuickDisukaiIcon.backgroundTintList = ColorStateList.valueOf(android.graphics.Color.parseColor("#F5EEDC"))
-            binding.ivQuickDisukaiIcon.setColorFilter(disukaiBase)
-            binding.ivQuickDisukaiIcon.imageTintList = ColorStateList.valueOf(disukaiBase)
-            binding.btnQuickDisukaiPlay.backgroundTintList = ColorStateList.valueOf(heroBg)
-            binding.ivQuickDisukaiPlayIcon.imageTintList = ColorStateList.valueOf(android.graphics.Color.parseColor("#F6F7E8"))
-        }
+        // Compact Quick Tiles (Unified Obsidian Gold / Light tonal surface — zero clashing coral banners)
+        val tileSurface = if (isObsidian) android.graphics.Color.parseColor("#1E1E20") else scheme.surface
+        val tileIconBg = if (isObsidian) android.graphics.Color.parseColor("#282722") else scheme.surface2
+        val tileAccentIcon = if (isObsidian) android.graphics.Color.parseColor("#E8C574") else scheme.accent
 
-        // Queue "Now Playing" card styling (Champagne Gold pill card on Obsidian Gold)
-        if (isObsidian) {
-            binding.cardNowPlayingQueue.backgroundTintList = ColorStateList.valueOf(scheme.accent)
-            binding.tvQueueNowPlayingTitle.setTextColor(scheme.onAccent)
-            binding.tvQueueNowPlayingSubtitle.setTextColor(android.graphics.Color.parseColor("#4A4638"))
-        } else {
-            binding.cardNowPlayingQueue.backgroundTintList = ColorStateList.valueOf(scheme.surface)
-            binding.tvQueueNowPlayingTitle.setTextColor(scheme.accent)
-            binding.tvQueueNowPlayingSubtitle.setTextColor(scheme.muted)
-        }
-        binding.tvHeaderNowPlayingQueue.setTextColor(if (isObsidian) scheme.muted else scheme.accent)
-        binding.tvHeaderNextQueue.setTextColor(if (isObsidian) scheme.muted else scheme.accent)
+        binding.cardQuickDisukai.backgroundTintList = ColorStateList.valueOf(tileSurface)
+        binding.layoutQuickDisukaiIcon.backgroundTintList = ColorStateList.valueOf(tileIconBg)
+        binding.ivQuickDisukaiIcon.setColorFilter(tileAccentIcon)
+        binding.ivQuickDisukaiIcon.imageTintList = ColorStateList.valueOf(tileAccentIcon)
+        binding.tvQuickDisukaiTitle.setTextColor(scheme.text)
+        binding.tvQuickDisukaiSub.setTextColor(scheme.muted)
 
-        // Section Titles & "Lihat semua" / "+ Baru"
-        val seeAllColor = if (isObsidian) scheme.accent else scheme.text
+        // Queue "Now Playing" card styling (Subtle tonal warm dark surface, zero blinding solid block)
+        val queueNowPlayingBg = if (isObsidian) android.graphics.Color.parseColor("#23221D") else scheme.surface
+        binding.cardNowPlayingQueue.backgroundTintList = ColorStateList.valueOf(queueNowPlayingBg)
+        binding.tvQueueNowPlayingTitle.setTextColor(scheme.accent)
+        binding.tvQueueNowPlayingSubtitle.setTextColor(scheme.muted)
+        binding.ivQueueNowPlayingDot.imageTintList = ColorStateList.valueOf(scheme.accent)
+        binding.btnHeaderAddQueue.imageTintList = ColorStateList.valueOf(scheme.text)
+        binding.tvHeaderNowPlayingQueue.setTextColor(scheme.muted)
+        binding.tvHeaderNextQueue.setTextColor(scheme.muted)
+
+        // Section Titles & quiet "Lihat semua" / "+ Baru"
+        val seeAllColor = scheme.muted
         binding.tvHomeSectionTerakhir.setTextColor(scheme.text)
         binding.tvSeeAllTerakhir.setTextColor(seeAllColor)
         binding.tvHomeSectionAlbum.setTextColor(scheme.text)
@@ -596,12 +607,68 @@ class MainActivity : AppCompatActivity() {
         binding.tvHomeSectionArtis.setTextColor(scheme.text)
         binding.tvSeeAllArtis.setTextColor(seeAllColor)
         binding.tvHomeSectionPlaylist.setTextColor(scheme.text)
-        binding.btnHomeNewPlaylist.backgroundTintList = ColorStateList.valueOf(if (isObsidian) scheme.accent else heroBg)
-        binding.btnHomeNewPlaylist.setTextColor(if (isObsidian) scheme.onAccent else android.graphics.Color.parseColor("#F6F7E8"))
-        binding.layoutEmptyPlaylistPlusCircle.backgroundTintList = ColorStateList.valueOf(scheme.surface)
-        binding.ivEmptyPlaylistPlus.imageTintList = ColorStateList.valueOf(scheme.text)
-        binding.tvEmptyPlaylistTitle.setTextColor(scheme.text)
+        binding.btnHomeNewPlaylist.backgroundTintList = null
+        binding.btnHomeNewPlaylist.setTextColor(scheme.accent)
+        binding.layoutPlaylistEmpty.backgroundTintList = ColorStateList.valueOf(tileSurface)
+        binding.layoutEmptyPlaylistPlusCircle.backgroundTintList = ColorStateList.valueOf(tileIconBg)
+        binding.ivEmptyPlaylistPlus.imageTintList = ColorStateList.valueOf(scheme.muted)
+        binding.tvEmptyPlaylistTitle.setTextColor(scheme.muted)
         binding.tvEmptyPlaylistSub.setTextColor(scheme.muted)
+
+        // Stream Quick Tile on Home (Cohesive partner to Liked Songs tile)
+        binding.cardQuickStreaming.backgroundTintList = ColorStateList.valueOf(tileSurface)
+        binding.layoutQuickStreamingIcon.backgroundTintList = ColorStateList.valueOf(tileIconBg)
+        binding.ivQuickStreamingIcon.imageTintList = ColorStateList.valueOf(tileAccentIcon)
+        binding.tvQuickStreamingTitle.setTextColor(scheme.text)
+        binding.tvQuickStreamingSub.visibility = View.VISIBLE
+        binding.tvQuickStreamingSub.setTextColor(scheme.muted)
+
+        // Streaming screen styling
+        streamBinding.tvStreamingHeaderTitle.setTextColor(scheme.text)
+        streamBinding.tvStreamingHeaderSub.visibility = View.GONE
+        FormatBadgeStyler.applyBadge(
+            view = albumBinding.tvStreamAlbumBadge,
+            format = "FLAC",
+            sampleRate = 96000,
+            bitDepth = 24
+        )
+        streamBinding.btnBackStreaming.imageTintList = ColorStateList.valueOf(scheme.text)
+        streamBinding.btnStreamingAddAction.imageTintList = ColorStateList.valueOf(scheme.text)
+        streamBinding.cardServerStatus.backgroundTintList = ColorStateList.valueOf(scheme.surface)
+        streamBinding.tvServerStatusTitle.setTextColor(scheme.text)
+        streamBinding.tvServerStatusSub.setTextColor(scheme.muted)
+        streamBinding.btnConfigureServer.backgroundTintList = csl
+        streamBinding.btnConfigureServer.setTextColor(scheme.onAccent)
+        streamBinding.btnAddCustomStreamUrl.backgroundTintList = csl
+        streamBinding.btnAddCustomStreamUrl.setTextColor(scheme.onAccent)
+        streamBinding.btnServerRandom.backgroundTintList = surf2Csl
+        streamBinding.btnServerRandom.setTextColor(scheme.text)
+        streamBinding.btnServerSearchGo.imageTintList = csl
+        streamBinding.btnStreamSearchGo.imageTintList = csl
+        streamBinding.tvCustomStreamHint.setTextColor(scheme.muted)
+        streamBinding.tvServerEmptyHint.setTextColor(scheme.muted)
+        streamBinding.tvExploreYtTitle.setTextColor(scheme.text)
+        streamBinding.btnExploreSeeAllYt.setTextColor(seeAllColor)
+        streamBinding.tvExploreSaavnTitle.setTextColor(scheme.text)
+        streamBinding.btnExploreSeeAllSaavn.setTextColor(seeAllColor)
+        streamBinding.tvExploreAudiusTitle.setTextColor(scheme.text)
+        streamBinding.tvExploreFlacTitle.setTextColor(scheme.text)
+        streamBinding.tvExploreRadioTitle.setTextColor(scheme.text)
+        streamBinding.btnExploreSeeAllAudius.setTextColor(seeAllColor)
+        streamBinding.btnExploreSeeAllFlac.setTextColor(seeAllColor)
+        streamBinding.btnExploreSeeAllRadio.setTextColor(seeAllColor)
+        streamBinding.tvSearchFlacAlbumsHeader.setTextColor(scheme.text)
+        streamBinding.tvSearchTracksHeader.setTextColor(scheme.text)
+        streamBinding.tvSearchRadiosHeader.setTextColor(scheme.text)
+        albumBinding.tvStreamAlbumTitle.setTextColor(scheme.text)
+        albumBinding.tvStreamAlbumArtist.setTextColor(scheme.muted)
+        albumBinding.tvStreamAlbumStats.setTextColor(accent)
+        albumBinding.btnStreamAlbumPlay.backgroundTintList = csl
+        albumBinding.btnStreamAlbumPlay.setTextColor(scheme.onAccent)
+        TextViewCompat.setCompoundDrawableTintList(albumBinding.btnStreamAlbumPlay, onAccentCsl)
+        albumBinding.btnStreamAlbumShuffle.backgroundTintList = surf2Csl
+        albumBinding.btnStreamAlbumShuffle.setTextColor(scheme.text)
+        TextViewCompat.setCompoundDrawableTintList(albumBinding.btnStreamAlbumShuffle, textCsl)
 
         // Subpage backgrounds matching active palette
         if (isObsidian) {
@@ -609,11 +676,15 @@ class MainActivity : AppCompatActivity() {
             binding.viewDisukai.setBackgroundResource(R.drawable.bg_obsidian_ambient)
             binding.viewTerakhir.setBackgroundResource(R.drawable.bg_obsidian_ambient)
             binding.viewNewPlaylist.setBackgroundResource(R.drawable.bg_obsidian_ambient)
+            streamBinding.root.setBackgroundResource(R.drawable.bg_obsidian_ambient)
+            albumBinding.root.setBackgroundResource(R.drawable.bg_obsidian_ambient)
         } else {
             binding.viewPlaylistDetail.setBackgroundColor(scheme.page)
             binding.viewDisukai.setBackgroundColor(scheme.page)
             binding.viewTerakhir.setBackgroundColor(scheme.page)
             binding.viewNewPlaylist.setBackgroundColor(scheme.page)
+            streamBinding.root.setBackgroundColor(scheme.page)
+            albumBinding.root.setBackgroundColor(scheme.page)
         }
 
         val currentTrack = AudioPlayerController.playbackState.value.currentTrack
@@ -639,6 +710,22 @@ class MainActivity : AppCompatActivity() {
 
         switchNavTab(currentNavTab, animate = false)
         selectLibraryTab(currentLibraryTab)
+        if (::streamingStationAdapter.isInitialized) {
+            selectStreamingSubTab(currentStreamingSubTab)
+            rebuildStreamingSubChips()
+            streamingStationAdapter.notifyDataSetChanged()
+            exploreRadioAdapter.notifyDataSetChanged()
+            exploreAudiusAdapter.notifyDataSetChanged()
+            exploreFlacAlbumAdapter.notifyDataSetChanged()
+            flacArchiveGridAdapter.notifyDataSetChanged()
+            audiusTrackAdapter.notifyDataSetChanged()
+            serverTrackAdapter.notifyDataSetChanged()
+            serverAlbumAdapter.notifyDataSetChanged()
+            streamSearchAlbumAdapter.notifyDataSetChanged()
+            streamSearchTrackAdapter.notifyDataSetChanged()
+            streamSearchRadioAdapter.notifyDataSetChanged()
+            streamAlbumTrackAdapter.notifyDataSetChanged()
+        }
 
         trackAdapter.notifyDataSetChanged()
         playlistTrackAdapter.notifyDataSetChanged()
@@ -726,6 +813,17 @@ class MainActivity : AppCompatActivity() {
         // Quick Access Cards & "Lihat semua" (Disukai, Terakhir, Album, Artis)
         binding.cardQuickDisukai.setOnClickListener {
             openDisukaiScreen()
+        }
+        binding.cardQuickStreaming.setOnClickListener {
+            switchNavTab(MainNavTab.STREAM)
+        }
+        binding.btnQuickStreamingPlay.setOnClickListener {
+            val firstStation = com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations.firstOrNull()
+            if (firstStation != null) {
+                playStreamingStation(firstStation, com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations)
+            } else {
+                switchNavTab(MainNavTab.STREAM)
+            }
         }
         binding.btnQuickDisukaiPlay.setOnClickListener {
             lifecycleScope.launch(Dispatchers.IO) {
@@ -870,6 +968,1499 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnPlaylistAddTracks.setOnClickListener {
             currentOpenedPlaylist?.let { pl -> showAddTracksToPlaylistDialog(pl) }
+        }
+    }
+
+    /* -------------------------------------------------------------
+     * Spotify-Style Hi-Res Streaming Tab (Explore / FLAC Archive / Audius / Radio / Server / URL)
+     * ------------------------------------------------------------- */
+    private val flacArchiveTopics = listOf(
+        "Netlabels" to "",
+        "24-bit Hi-Res" to "24bit",
+        "Jazz" to "jazz",
+        "Classical" to "classical",
+        "Ambient" to "ambient",
+        "Electronic" to "electronic",
+        "Acoustic" to "acoustic",
+        "Rock" to "rock"
+    )
+
+    private fun setupStreamingScreen() {
+        val radioClick: (com.hiresia.audioplayer.streaming.StreamingStation) -> Unit = { station ->
+            val customList = com.hiresia.audioplayer.streaming.StreamingRepository.getCustomStreams()
+            val curatedList = com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations
+            val list = when {
+                currentStreamingSubTab == StreamingSubTab.CUSTOM && customList.any { it.id == station.id } -> customList
+                currentRadioStations.any { it.id == station.id } -> currentRadioStations
+                curatedList.any { it.id == station.id } -> curatedList
+                else -> listOf(station)
+            }
+            playStreamingStation(station, list)
+        }
+        val customLongClick: (com.hiresia.audioplayer.streaming.StreamingStation) -> Unit = { station ->
+            val options = if (station.isCustom) {
+                arrayOf(
+                    tr("Tambahkan ke Antrean", "Add to Queue"),
+                    tr("Putar Berikutnya", "Play Next"),
+                    tr("Hapus Stream Kustom", "Remove Custom Stream")
+                )
+            } else {
+                arrayOf(
+                    tr("Tambahkan ke Antrean", "Add to Queue"),
+                    tr("Putar Berikutnya", "Play Next")
+                )
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle(station.name)
+                .setItems(options) { _, which ->
+                    when (which) {
+                        0 -> {
+                            QueueManager.addCustomTracks(listOf(station.toAudioTrack()))
+                            Toast.makeText(this, tr("Ditambahkan ke antrean", "Added to queue"), Toast.LENGTH_SHORT).show()
+                        }
+                        1 -> {
+                            QueueManager.insertNextTrack(station.toAudioTrack())
+                            Toast.makeText(this, tr("Akan diputar berikutnya", "Playing next"), Toast.LENGTH_SHORT).show()
+                        }
+                        2 -> if (station.isCustom) {
+                            com.hiresia.audioplayer.streaming.StreamingRepository.removeCustomStream(station.id)
+                            selectStreamingSubTab(StreamingSubTab.CUSTOM)
+                        }
+                    }
+                }
+                .show()
+        }
+
+        // Automatically show/hide source chips & Explore rows based on legal/open StreamingModuleRegistry
+        val reg = com.hiresia.audioplayer.streaming.StreamingModuleRegistry
+        val flacOn = reg.isEnabled(com.hiresia.audioplayer.streaming.StreamProviderId.FLAC_ARCHIVE)
+        val radioOn = reg.isEnabled(com.hiresia.audioplayer.streaming.StreamProviderId.RADIO_BROWSER)
+
+        streamBinding.chipStreamFlacArchive.visibility = if (flacOn) View.VISIBLE else View.GONE
+        streamBinding.chipStreamRadio.visibility = if (radioOn) View.VISIBLE else View.GONE
+
+        (streamBinding.tvExploreYtTitle.parent as? View)?.visibility = View.GONE
+        streamBinding.rvExploreYtMusic.visibility = View.GONE
+        (streamBinding.tvExploreSaavnTitle.parent as? View)?.visibility = View.GONE
+        streamBinding.rvExploreSaavn.visibility = View.GONE
+        (streamBinding.tvExploreAudiusTitle.parent as? View)?.visibility = View.GONE
+        streamBinding.rvExploreAudius.visibility = View.GONE
+
+        // 1. Explore Carousels (tap to play, long-press to add to queue / play next)
+        exploreYtAdapter = StreamingTrackCardAdapter(
+            tracks = emptyList(),
+            onTrackClick = { index, _ ->
+                if (explorePopularTracks.isNotEmpty()) {
+                    AudioPlayerController.setPlaylist(
+                        explorePopularTracks,
+                        index,
+                        autoPlay = true,
+                        groupName = tr("Populer Saat Ini", "Popular Now")
+                    )
+                }
+            },
+            onTrackLongClick = { _, track ->
+                showStreamTrackOptionsDialog(track)
+                true
+            }
+        )
+        streamBinding.rvExploreYtMusic.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        streamBinding.rvExploreYtMusic.itemAnimator = null
+        streamBinding.rvExploreYtMusic.adapter = exploreYtAdapter
+
+        exploreSaavnAdapter = StreamingTrackCardAdapter(emptyList(), onTrackClick = { _, _ -> })
+        streamBinding.rvExploreSaavn.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        streamBinding.rvExploreSaavn.itemAnimator = null
+        streamBinding.rvExploreSaavn.adapter = exploreSaavnAdapter
+
+        exploreAudiusAdapter = StreamingTrackCardAdapter(emptyList(), onTrackClick = { _, _ -> })
+        streamBinding.rvExploreAudius.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        streamBinding.rvExploreAudius.itemAnimator = null
+        streamBinding.rvExploreAudius.adapter = exploreAudiusAdapter
+
+        exploreFlacAlbumAdapter = StreamingAlbumAdapter(emptyList(), isGridMode = false) { album ->
+            openStreamAlbumDetail(album)
+        }
+        streamBinding.rvExploreFlacAlbums.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        streamBinding.rvExploreFlacAlbums.itemAnimator = null
+        streamBinding.rvExploreFlacAlbums.adapter = exploreFlacAlbumAdapter
+
+        exploreRadioAdapter = StreamingStationAdapter(
+            com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations.take(4),
+            onPlayClick = radioClick,
+            onLongClick = customLongClick
+        )
+        streamBinding.rvExploreRadio.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvExploreRadio.itemAnimator = null
+        streamBinding.rvExploreRadio.adapter = exploreRadioAdapter
+
+        // Unused legacy catalog adapter (kept initialized safely)
+        ytMusicTrackAdapter = TrackAdapter(tracks = emptyList(), onTrackClick = { _, _ -> })
+        streamBinding.rvYtMusicTracks.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvYtMusicTracks.itemAnimator = null
+        streamBinding.rvYtMusicTracks.adapter = ytMusicTrackAdapter
+
+        // 2. FLAC Archive 2-column Grid
+        flacArchiveGridAdapter = StreamingAlbumAdapter(emptyList(), isGridMode = true) { album ->
+            openStreamAlbumDetail(album)
+        }
+        streamBinding.rvFlacArchiveGrid.layoutManager = GridLayoutManager(this, 2)
+        streamBinding.rvFlacArchiveGrid.itemAnimator = null
+        streamBinding.rvFlacArchiveGrid.adapter = flacArchiveGridAdapter
+
+        // 3. Unused legacy panel adapter (kept initialized safely)
+        audiusTrackAdapter = TrackAdapter(tracks = emptyList(), onTrackClick = { _, _ -> })
+        streamBinding.rvAudiusTracks.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvAudiusTracks.itemAnimator = null
+        streamBinding.rvAudiusTracks.adapter = audiusTrackAdapter
+
+        // 4. Radio FLAC & Custom URL List
+        streamingStationAdapter = StreamingStationAdapter(
+            stations = com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations,
+            onPlayClick = radioClick,
+            onLongClick = customLongClick
+        )
+        streamBinding.rvStreamingStations.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvStreamingStations.itemAnimator = null
+        streamBinding.rvStreamingStations.adapter = streamingStationAdapter
+
+        // 5. OpenSubsonic Server Albums & Songs
+        serverAlbumAdapter = StreamingAlbumAdapter(emptyList(), isGridMode = false) { album ->
+            openStreamAlbumDetail(album)
+        }
+        streamBinding.rvServerAlbums.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        streamBinding.rvServerAlbums.itemAnimator = null
+        streamBinding.rvServerAlbums.adapter = serverAlbumAdapter
+
+        serverTrackAdapter = TrackAdapter(
+            tracks = emptyList(),
+            onTrackClick = { index, _ ->
+                if (currentServerTracks.isNotEmpty()) {
+                    AudioPlayerController.setPlaylist(
+                        currentServerTracks,
+                        index,
+                        autoPlay = true,
+                        groupName = tr("Server Streaming", "Server Streaming")
+                    )
+                }
+            },
+            onTrackLongClick = { _, track ->
+                showStreamTrackOptionsDialog(track)
+                true
+            }
+        )
+        streamBinding.rvServerTracks.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvServerTracks.itemAnimator = null
+        streamBinding.rvServerTracks.adapter = serverTrackAdapter
+
+        // 6. Unified Search Results Adapters
+        streamSearchAlbumAdapter = StreamingAlbumAdapter(emptyList(), isGridMode = false) { album ->
+            openStreamAlbumDetail(album)
+        }
+        streamBinding.rvStreamSearchAlbums.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        streamBinding.rvStreamSearchAlbums.itemAnimator = null
+        streamBinding.rvStreamSearchAlbums.adapter = streamSearchAlbumAdapter
+
+        streamSearchTrackAdapter = TrackAdapter(
+            tracks = emptyList(),
+            onTrackClick = { index, _ ->
+                if (streamSearchTracks.isNotEmpty()) {
+                    AudioPlayerController.setPlaylist(
+                        streamSearchTracks,
+                        index,
+                        autoPlay = true,
+                        groupName = tr("Hasil Stream", "Stream Search")
+                    )
+                }
+            },
+            onTrackLongClick = { _, track ->
+                showStreamTrackOptionsDialog(track)
+                true
+            }
+        )
+        streamBinding.rvStreamSearchTracks.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvStreamSearchTracks.itemAnimator = null
+        streamBinding.rvStreamSearchTracks.adapter = streamSearchTrackAdapter
+
+        streamSearchRadioAdapter = StreamingStationAdapter(
+            emptyList(),
+            onPlayClick = radioClick,
+            onLongClick = customLongClick
+        )
+        streamBinding.rvStreamSearchRadios.layoutManager = LinearLayoutManager(this)
+        streamBinding.rvStreamSearchRadios.itemAnimator = null
+        streamBinding.rvStreamSearchRadios.adapter = streamSearchRadioAdapter
+
+        // 7. Streaming Album Detail Screen
+        streamAlbumTrackAdapter = TrackAdapter(
+            tracks = emptyList(),
+            onTrackClick = { index, _ ->
+                if (currentStreamAlbumTracks.isNotEmpty()) {
+                    AudioPlayerController.setPlaylist(
+                        currentStreamAlbumTracks,
+                        index,
+                        autoPlay = true,
+                        groupName = currentOpenedStreamAlbum?.title ?: "FLAC Album"
+                    )
+                }
+            },
+            onTrackLongClick = { _, track ->
+                showStreamTrackOptionsDialog(track)
+                true
+            }
+        )
+        albumBinding.rvStreamAlbumTracks.layoutManager = LinearLayoutManager(this)
+        albumBinding.rvStreamAlbumTracks.itemAnimator = null
+        albumBinding.rvStreamAlbumTracks.adapter = streamAlbumTrackAdapter
+
+        albumBinding.btnBackStreamAlbum.setOnClickListener { closeStreamAlbumDetail() }
+        albumBinding.btnStreamAlbumPlay.setOnClickListener {
+            if (currentStreamAlbumTracks.isNotEmpty()) {
+                AudioPlayerController.setPlaylist(
+                    currentStreamAlbumTracks,
+                    0,
+                    autoPlay = true,
+                    groupName = currentOpenedStreamAlbum?.title ?: "FLAC Album"
+                )
+            }
+        }
+        albumBinding.btnStreamAlbumShuffle.setOnClickListener {
+            if (currentStreamAlbumTracks.isNotEmpty()) {
+                AudioPlayerController.setPlaylist(
+                    currentStreamAlbumTracks.shuffled(),
+                    0,
+                    autoPlay = true,
+                    groupName = currentOpenedStreamAlbum?.title ?: "FLAC Album"
+                )
+            }
+        }
+        albumBinding.btnStreamAlbumAddQueue.setOnClickListener {
+            if (currentStreamAlbumTracks.isNotEmpty()) {
+                val albumTitle = currentOpenedStreamAlbum?.title ?: "FLAC Album"
+                QueueManager.addPlaylistGroup(albumTitle, currentStreamAlbumTracks)
+                Toast.makeText(
+                    this,
+                    tr("${currentStreamAlbumTracks.size} lagu ditambahkan ke antrean", "${currentStreamAlbumTracks.size} songs added to queue"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        // Top Actions & Navigation
+        streamBinding.btnBackStreaming.setOnClickListener { switchNavTab(MainNavTab.BERANDA) }
+        streamBinding.btnStreamingAddAction.setOnClickListener {
+            val options = arrayOf(
+                tr("+ Tambah URL Stream Hi-Res", "+ Add Hi-Res Stream URL"),
+                tr("Hubungkan Server / Folder Google Drive", "Connect Server / Google Drive Folder")
+            )
+            MaterialAlertDialogBuilder(this)
+                .setTitle(tr("Tambah Sumber Streaming", "Add Streaming Source"))
+                .setItems(options) { _, which ->
+                    if (which == 0) showAddCustomStreamDialog() else showConfigureServerDialog()
+                }
+                .show()
+        }
+
+        // Source Sub-Tab Chips
+        streamBinding.chipStreamExplore.setOnClickListener {
+            streamBinding.etStreamSearch.setText("")
+            selectStreamingSubTab(StreamingSubTab.EXPLORE)
+        }
+        streamBinding.chipStreamFlacArchive.setOnClickListener {
+            streamBinding.etStreamSearch.setText("")
+            selectStreamingSubTab(StreamingSubTab.FLAC_ARCHIVE)
+        }
+        streamBinding.chipStreamRadio.setOnClickListener {
+            streamBinding.etStreamSearch.setText("")
+            selectStreamingSubTab(StreamingSubTab.RADIO)
+        }
+        streamBinding.chipStreamServer.setOnClickListener {
+            streamBinding.etStreamSearch.setText("")
+            selectStreamingSubTab(StreamingSubTab.SERVER)
+        }
+        streamBinding.chipStreamCustom.setOnClickListener {
+            streamBinding.etStreamSearch.setText("")
+            selectStreamingSubTab(StreamingSubTab.CUSTOM)
+        }
+
+        // Explore "See All" shortcuts
+        streamBinding.btnExploreSeeAllYt.setOnClickListener { selectStreamingSubTab(StreamingSubTab.FLAC_ARCHIVE) }
+        streamBinding.btnExploreSeeAllSaavn.setOnClickListener { selectStreamingSubTab(StreamingSubTab.FLAC_ARCHIVE) }
+        streamBinding.btnExploreSeeAllAudius.setOnClickListener { selectStreamingSubTab(StreamingSubTab.FLAC_ARCHIVE) }
+        streamBinding.btnExploreSeeAllFlac.setOnClickListener { selectStreamingSubTab(StreamingSubTab.FLAC_ARCHIVE) }
+        streamBinding.btnExploreSeeAllRadio.setOnClickListener { selectStreamingSubTab(StreamingSubTab.RADIO) }
+
+        // Unified Stream Search Box (debounced typing + explicit enter/button)
+        streamBinding.etStreamSearch.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString()?.trim() ?: ""
+                streamBinding.btnClearStreamSearch.visibility = if (q.isNotEmpty()) View.VISIBLE else View.GONE
+                streamSearchDebounceJob?.cancel()
+                if (q.isEmpty()) {
+                    selectStreamingSubTab(currentStreamingSubTab)
+                } else if (q.length >= 2) {
+                    streamSearchDebounceJob = lifecycleScope.launch {
+                        delay(650L)
+                        performUnifiedStreamSearch(q)
+                    }
+                }
+            }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        })
+        streamBinding.btnClearStreamSearch.setOnClickListener {
+            streamBinding.etStreamSearch.setText("")
+        }
+        streamBinding.btnStreamSearchGo.setOnClickListener {
+            val q = streamBinding.etStreamSearch.text?.toString()?.trim() ?: ""
+            if (q.isNotEmpty()) {
+                streamSearchDebounceJob?.cancel()
+                performUnifiedStreamSearch(q)
+            }
+        }
+        streamBinding.etStreamSearch.setOnEditorActionListener { _, _, _ ->
+            val q = streamBinding.etStreamSearch.text?.toString()?.trim() ?: ""
+            if (q.isNotEmpty()) {
+                streamSearchDebounceJob?.cancel()
+                performUnifiedStreamSearch(q)
+            }
+            true
+        }
+
+        // Server & Custom URL Buttons
+        streamBinding.btnAddCustomStreamUrl.setOnClickListener { showAddCustomStreamDialog() }
+        streamBinding.btnConfigureServer.setOnClickListener { showConfigureServerDialog() }
+        streamBinding.btnServerSearchGo.setOnClickListener {
+            loadServerSongs(streamBinding.etServerSearch.text?.toString()?.trim() ?: "")
+        }
+        streamBinding.etServerSearch.setOnEditorActionListener { _, _, _ ->
+            loadServerSongs(streamBinding.etServerSearch.text?.toString()?.trim() ?: "")
+            true
+        }
+        streamBinding.btnServerRandom.setOnClickListener {
+            streamBinding.etServerSearch.setText("")
+            loadServerSongs("")
+        }
+
+        rebuildStreamingSubChips()
+        selectStreamingSubTab(StreamingSubTab.EXPLORE)
+    }
+
+    private fun rebuildStreamingSubChips() {
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        val d = resources.displayMetrics.density
+        val padH = (14 * d).toInt()
+        val heightPx = (32 * d).toInt()
+        val marginEndPx = (8 * d).toInt()
+
+        fun makeChip(label: String, selected: Boolean, onClick: () -> Unit): TextView {
+            return TextView(this).apply {
+                text = label
+                textSize = 12f
+                typeface = android.graphics.Typeface.create(
+                    if (selected) "sans-serif-bold" else "sans-serif-medium",
+                    if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+                )
+                gravity = android.view.Gravity.CENTER
+                setPadding(padH, 0, padH, 0)
+                setBackgroundResource(if (selected) R.drawable.bg_pill_lime else R.drawable.bg_pill_dark)
+                backgroundTintList = ColorStateList.valueOf(if (selected) scheme.accent else scheme.surface2)
+                setTextColor(if (selected) scheme.onAccent else scheme.text)
+                foreground = ContextCompat.getDrawable(this@MainActivity, R.drawable.ripple_pill)
+                isClickable = true
+                isFocusable = true
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                    heightPx
+                ).apply {
+                    marginEnd = marginEndPx
+                }
+                setOnClickListener { onClick() }
+            }
+        }
+
+        streamBinding.layoutYtMoodChips.removeAllViews()
+
+        // Global Radio Categories (Curated Hi-Res FLAC + Radio Browser CC0)
+        streamBinding.layoutRadioCategoryChips.removeAllViews()
+        for ((label, spec) in com.hiresia.audioplayer.streaming.RadioBrowserClient.CATEGORIES) {
+            streamBinding.layoutRadioCategoryChips.addView(makeChip(label, selectedRadioCategory == label) {
+                selectedRadioCategory = label
+                rebuildStreamingSubChips()
+                loadRadioCategory(spec)
+            })
+        }
+
+        // FLAC Archive Topics
+        streamBinding.layoutFlacTopicChips.removeAllViews()
+        for ((label, query) in flacArchiveTopics) {
+            streamBinding.layoutFlacTopicChips.addView(makeChip(label, selectedFlacTopic == label) {
+                selectedFlacTopic = label
+                rebuildStreamingSubChips()
+                loadFlacArchiveAlbums(query)
+            })
+        }
+    }
+
+    private fun ensureExploreLoaded() {
+        if (isExploreLoaded) return
+        isExploreLoaded = true
+        streamBinding.pbStreamExploreLoading.visibility = View.VISIBLE
+        val reg = com.hiresia.audioplayer.streaming.StreamingModuleRegistry
+        lifecycleScope.launch(Dispatchers.IO) {
+            val flacRes = if (reg.isEnabled(com.hiresia.audioplayer.streaming.StreamProviderId.FLAC_ARCHIVE)) {
+                com.hiresia.audioplayer.streaming.InternetArchiveClient.getFeaturedFlacAlbums(16)
+            } else Result.success(emptyList())
+            withContext(Dispatchers.Main) {
+                streamBinding.pbStreamExploreLoading.visibility = View.GONE
+                flacRes.onSuccess { albums ->
+                    exploreFlacAlbums = albums
+                    exploreFlacAlbumAdapter.updateAlbums(albums)
+                    if (flacArchiveAlbums.isEmpty()) {
+                        flacArchiveAlbums = albums
+                        flacArchiveGridAdapter.updateAlbums(albums)
+                    }
+                }.onFailure {
+                    isExploreLoaded = false
+                    Toast.makeText(
+                        this@MainActivity,
+                        tr("Gagal memuat katalog online. Periksa koneksi internet.", "Failed to load online catalog. Check internet connection."),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun loadRadioCategory(categorySpec: String) {
+        val activeUrl = AudioPlayerController.playbackState.value.currentTrack?.path ?: ""
+        if (categorySpec == "__CURATED_FLAC__") {
+            streamBinding.pbRadioLoading.visibility = View.GONE
+            currentRadioStations = com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations
+            streamingStationAdapter.updateStations(currentRadioStations, activeUrl)
+            return
+        }
+        streamBinding.pbRadioLoading.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val res = com.hiresia.audioplayer.streaming.RadioBrowserClient.browseCategory(categorySpec, 25)
+            withContext(Dispatchers.Main) {
+                streamBinding.pbRadioLoading.visibility = View.GONE
+                res.onSuccess { stations ->
+                    currentRadioStations = stations
+                    streamingStationAdapter.updateStations(stations, activeUrl)
+                }.onFailure { err ->
+                    Toast.makeText(
+                        this@MainActivity,
+                        tr("Gagal memuat Radio Global: ${err.message}", "Failed to load Global Radio: ${err.message}"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun loadFlacArchiveAlbums(query: String) {
+        streamBinding.pbFlacArchiveLoading.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val res = com.hiresia.audioplayer.streaming.InternetArchiveClient.searchFlacAlbums(query, 24)
+            withContext(Dispatchers.Main) {
+                streamBinding.pbFlacArchiveLoading.visibility = View.GONE
+                res.onSuccess { albums ->
+                    flacArchiveAlbums = albums
+                    flacArchiveGridAdapter.updateAlbums(albums)
+                }.onFailure { err ->
+                    Toast.makeText(
+                        this@MainActivity,
+                        tr("Gagal memuat FLAC Archive: ${err.message}", "Failed to load FLAC Archive: ${err.message}"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun performUnifiedStreamSearch(query: String) {
+        streamBinding.layoutStreamExplorePanel.visibility = View.GONE
+        streamBinding.layoutStreamYtMusicPanel.visibility = View.GONE
+        streamBinding.layoutStreamFlacArchivePanel.visibility = View.GONE
+        streamBinding.layoutStreamAudiusPanel.visibility = View.GONE
+        streamBinding.layoutStreamStationsPanel.visibility = View.GONE
+        streamBinding.layoutStreamServerPanel.visibility = View.GONE
+        streamBinding.layoutStreamSearchResultsPanel.visibility = View.VISIBLE
+
+        streamBinding.pbStreamSearchLoading.visibility = View.VISIBLE
+        streamBinding.tvStreamSearchEmpty.visibility = View.GONE
+        streamBinding.tvSearchFlacAlbumsHeader.visibility = View.GONE
+        streamBinding.rvStreamSearchAlbums.visibility = View.GONE
+        streamBinding.tvSearchTracksHeader.visibility = View.GONE
+        streamBinding.rvStreamSearchTracks.visibility = View.GONE
+        streamBinding.tvSearchRadiosHeader.visibility = View.GONE
+        streamBinding.rvStreamSearchRadios.visibility = View.GONE
+
+        val reg = com.hiresia.audioplayer.streaming.StreamingModuleRegistry
+        val cfg = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+        val localMatchingRadios = (com.hiresia.audioplayer.streaming.StreamingRepository.curatedHiResStations +
+            com.hiresia.audioplayer.streaming.StreamingRepository.getCustomStreams()).filter {
+            it.name.contains(query, true) || it.subtitle.contains(query, true) || it.genre.contains(query, true)
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            supervisorScope {
+                val modularTracksDef = async { reg.searchAllTracks(query) }
+                val flacDef = async {
+                    if (reg.isEnabled(com.hiresia.audioplayer.streaming.StreamProviderId.FLAC_ARCHIVE)) {
+                        com.hiresia.audioplayer.streaming.InternetArchiveClient.searchFlacAlbums(query, 16)
+                    } else Result.success(emptyList())
+                }
+                val radioDef = async {
+                    if (reg.isEnabled(com.hiresia.audioplayer.streaming.StreamProviderId.RADIO_BROWSER)) {
+                        com.hiresia.audioplayer.streaming.RadioBrowserClient.searchStations(query, 8)
+                    } else Result.success(emptyList())
+                }
+                val serverDef = if (cfg.isConfigured) {
+                    async {
+                        when (cfg.serverType) {
+                            com.hiresia.audioplayer.streaming.MediaServerType.JELLYFIN ->
+                                com.hiresia.audioplayer.streaming.JellyfinClient.getSongs(cfg, query, 20)
+                            com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER ->
+                                com.hiresia.audioplayer.streaming.OpenFolderStreamClient
+                                    .listFolder(cfg.url, cfg.username, cfg.password, query)
+                                    .map { it.tracks }
+                            else ->
+                                com.hiresia.audioplayer.streaming.OpenSubsonicClient.searchSongs(cfg, query, 20)
+                                    .map { list -> list.map { it.toAudioTrack() } }
+                        }
+                    }
+                } else null
+
+                val modularTracks = modularTracksDef.await()
+                val flacAlbums = flacDef.await().getOrDefault(emptyList())
+                val globalRadios = radioDef.await().getOrDefault(emptyList())
+                val serverSongs = serverDef?.await()?.getOrDefault(emptyList()) ?: emptyList()
+
+                val combinedRadios = ArrayList<com.hiresia.audioplayer.streaming.StreamingStation>().apply {
+                    val seen = HashSet<String>()
+                    for (r in localMatchingRadios) {
+                        if (seen.add(r.streamUrl.lowercase())) add(r)
+                    }
+                    for (r in globalRadios) {
+                        if (seen.add(r.streamUrl.lowercase())) add(r)
+                    }
+                }
+
+                // Priority order: Personal Lossless Server -> Enabled Modular Streaming Providers
+                val combinedTracks = ArrayList<AudioTrack>(serverSongs.size + modularTracks.size).apply {
+                    addAll(serverSongs)
+                    addAll(modularTracks)
+                }
+
+                withContext(Dispatchers.Main) {
+                    if (streamBinding.etStreamSearch.text?.toString()?.trim() != query) return@withContext
+                    streamBinding.pbStreamSearchLoading.visibility = View.GONE
+
+                    if (flacAlbums.isNotEmpty()) {
+                        streamBinding.tvSearchFlacAlbumsHeader.visibility = View.VISIBLE
+                        streamBinding.rvStreamSearchAlbums.visibility = View.VISIBLE
+                        streamSearchAlbumAdapter.updateAlbums(flacAlbums)
+                    }
+                    if (combinedTracks.isNotEmpty()) {
+                        streamSearchTracks = combinedTracks
+                        streamBinding.tvSearchTracksHeader.visibility = View.VISIBLE
+                        streamBinding.rvStreamSearchTracks.visibility = View.VISIBLE
+                        streamSearchTrackAdapter.updateTracks(combinedTracks)
+                    }
+                    if (combinedRadios.isNotEmpty()) {
+                        streamBinding.tvSearchRadiosHeader.visibility = View.VISIBLE
+                        streamBinding.rvStreamSearchRadios.visibility = View.VISIBLE
+                        streamSearchRadioAdapter.updateStations(
+                            combinedRadios,
+                            AudioPlayerController.playbackState.value.currentTrack?.path ?: ""
+                        )
+                    }
+                    if (flacAlbums.isEmpty() && combinedTracks.isEmpty() && combinedRadios.isEmpty()) {
+                        streamBinding.tvStreamSearchEmpty.text = tr(
+                            "Tidak ada hasil untuk \"$query\". Coba kata kunci artis, album, atau genre lain.",
+                            "No results found for \"$query\". Try another artist, album, or genre."
+                        )
+                        streamBinding.tvStreamSearchEmpty.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openStreamAlbumDetail(album: com.hiresia.audioplayer.streaming.StreamingAlbum) {
+        currentOpenedStreamAlbum = album
+        currentStreamAlbumTracks = emptyList()
+        streamAlbumTrackAdapter.updateTracks(emptyList())
+
+        streamBinding.root.visibility = View.GONE
+        albumBinding.root.visibility = View.VISIBLE
+        albumBinding.root.alpha = 0f
+        albumBinding.root.translationY = 18f
+        albumBinding.root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(160)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
+
+        albumBinding.tvStreamAlbumTitle.text = album.title
+        albumBinding.tvStreamAlbumArtist.text = album.artist
+        albumBinding.tvStreamAlbumBadge.text = album.badge
+        albumBinding.tvStreamAlbumStats.text = tr("Memuat lagu album...", "Loading album tracks...")
+        albumBinding.pbStreamAlbumLoading.visibility = View.VISIBLE
+
+        val placeholder = AudioSettingsRepository.getDefaultCoverResId()
+        if (!album.coverUrl.isNullOrBlank()) {
+            Glide.with(this)
+                .load(album.coverUrl)
+                .placeholder(placeholder)
+                .error(placeholder)
+                .into(albumBinding.ivStreamAlbumCover)
+        } else {
+            albumBinding.ivStreamAlbumCover.setImageResource(placeholder)
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val tracksRes = when (album.source) {
+                com.hiresia.audioplayer.streaming.StreamingAlbumSource.INTERNET_ARCHIVE ->
+                    com.hiresia.audioplayer.streaming.InternetArchiveClient.getAlbumFlacTracks(
+                        identifier = album.id,
+                        fallbackAlbumTitle = album.title,
+                        fallbackArtist = album.artist,
+                        coverUrl = album.coverUrl
+                    )
+                com.hiresia.audioplayer.streaming.StreamingAlbumSource.SUBSONIC -> {
+                    val cfg = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+                    com.hiresia.audioplayer.streaming.OpenSubsonicClient.getAlbumSongs(cfg, album.id)
+                        .map { list -> list.map { it.toAudioTrack() } }
+                }
+                com.hiresia.audioplayer.streaming.StreamingAlbumSource.JELLYFIN -> {
+                    val cfg = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+                    com.hiresia.audioplayer.streaming.JellyfinClient.getAlbumSongs(cfg, album.id)
+                }
+                com.hiresia.audioplayer.streaming.StreamingAlbumSource.OPEN_FOLDER -> {
+                    val cfg = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+                    com.hiresia.audioplayer.streaming.OpenFolderStreamClient
+                        .listFolder(album.id, cfg.username, cfg.password)
+                        .map { it.tracks }
+                }
+            }
+
+            withContext(Dispatchers.Main) {
+                if (currentOpenedStreamAlbum?.id != album.id) return@withContext
+                albumBinding.pbStreamAlbumLoading.visibility = View.GONE
+                tracksRes.onSuccess { list ->
+                    currentStreamAlbumTracks = list
+                    streamAlbumTrackAdapter.updateTracks(list)
+                    albumBinding.tvStreamAlbumStats.text = if (list.isEmpty()) {
+                        tr("Tidak ada file audio ditemukan di album ini", "No playable tracks found in this album")
+                    } else {
+                        AppLanguageManager.formatSongsCount(list.size)
+                    }
+                }.onFailure { err ->
+                    albumBinding.tvStreamAlbumStats.text = tr("Gagal memuat: ${err.message}", "Failed to load: ${err.message}")
+                }
+            }
+        }
+    }
+
+    private fun closeStreamAlbumDetail() {
+        currentOpenedStreamAlbum = null
+        albumBinding.root.visibility = View.GONE
+        if (currentNavTab == MainNavTab.STREAM) {
+            streamBinding.root.visibility = View.VISIBLE
+        }
+    }
+
+    private fun selectStreamingSubTab(subTab: StreamingSubTab) {
+        currentStreamingSubTab = subTab
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        val selBg = ColorStateList.valueOf(scheme.accent)
+        val normBg = ColorStateList.valueOf(scheme.surface2)
+
+        fun styleChip(tv: TextView, selected: Boolean) {
+            tv.setBackgroundResource(if (selected) R.drawable.bg_pill_lime else R.drawable.bg_pill_dark)
+            tv.backgroundTintList = if (selected) selBg else normBg
+            tv.setTextColor(if (selected) scheme.onAccent else scheme.text)
+        }
+
+        styleChip(streamBinding.chipStreamExplore, subTab == StreamingSubTab.EXPLORE)
+        styleChip(streamBinding.chipStreamFlacArchive, subTab == StreamingSubTab.FLAC_ARCHIVE)
+        styleChip(streamBinding.chipStreamRadio, subTab == StreamingSubTab.RADIO)
+        styleChip(streamBinding.chipStreamServer, subTab == StreamingSubTab.SERVER)
+        styleChip(streamBinding.chipStreamCustom, subTab == StreamingSubTab.CUSTOM)
+
+        streamBinding.layoutStreamSearchResultsPanel.visibility = View.GONE
+        streamBinding.layoutStreamExplorePanel.visibility = if (subTab == StreamingSubTab.EXPLORE) View.VISIBLE else View.GONE
+        streamBinding.layoutStreamYtMusicPanel.visibility = View.GONE
+        streamBinding.layoutStreamFlacArchivePanel.visibility = if (subTab == StreamingSubTab.FLAC_ARCHIVE) View.VISIBLE else View.GONE
+        streamBinding.layoutStreamAudiusPanel.visibility = View.GONE
+        streamBinding.layoutStreamStationsPanel.visibility = if (subTab == StreamingSubTab.RADIO || subTab == StreamingSubTab.CUSTOM) View.VISIBLE else View.GONE
+        streamBinding.layoutStreamServerPanel.visibility = if (subTab == StreamingSubTab.SERVER) View.VISIBLE else View.GONE
+
+        val activeUrl = AudioPlayerController.playbackState.value.currentTrack?.path ?: ""
+        when (subTab) {
+            StreamingSubTab.EXPLORE -> {
+                exploreRadioAdapter.setActiveStreamUrl(activeUrl)
+                ensureExploreLoaded()
+            }
+            StreamingSubTab.FLAC_ARCHIVE -> {
+                if (flacArchiveAlbums.isEmpty()) {
+                    val query = flacArchiveTopics.firstOrNull { it.first == selectedFlacTopic }?.second ?: ""
+                    loadFlacArchiveAlbums(query)
+                }
+            }
+            StreamingSubTab.RADIO -> {
+                streamBinding.scrollRadioCategoryChips.visibility = View.VISIBLE
+                streamBinding.layoutCustomStreamHeader.visibility = View.GONE
+                val spec = com.hiresia.audioplayer.streaming.RadioBrowserClient.CATEGORIES
+                    .firstOrNull { it.first == selectedRadioCategory }?.second ?: "__CURATED_FLAC__"
+                if (currentRadioStations.isEmpty() || spec == "__CURATED_FLAC__") {
+                    loadRadioCategory(spec)
+                } else {
+                    streamingStationAdapter.updateStations(currentRadioStations, activeUrl)
+                }
+            }
+            StreamingSubTab.CUSTOM -> {
+                streamBinding.scrollRadioCategoryChips.visibility = View.GONE
+                streamBinding.pbRadioLoading.visibility = View.GONE
+                streamBinding.layoutCustomStreamHeader.visibility = View.VISIBLE
+                streamingStationAdapter.updateStations(
+                    com.hiresia.audioplayer.streaming.StreamingRepository.getCustomStreams(),
+                    activeUrl
+                )
+            }
+            StreamingSubTab.SERVER -> {
+                refreshServerStatusUi()
+            }
+        }
+    }
+
+    private fun playStreamingStation(
+        station: com.hiresia.audioplayer.streaming.StreamingStation,
+        stationList: List<com.hiresia.audioplayer.streaming.StreamingStation>
+    ) {
+        val current = AudioPlayerController.playbackState.value
+        if (current.currentTrack?.path == station.streamUrl) {
+            AudioPlayerController.togglePlayPause()
+            return
+        }
+        val tracks = stationList.map { it.toAudioTrack() }
+        val startIdx = stationList.indexOfFirst { it.id == station.id }.coerceAtLeast(0)
+        AudioPlayerController.setPlaylist(
+            tracks = tracks,
+            startIndex = startIdx,
+            autoPlay = true,
+            groupName = tr("Hi-Res Streaming", "Hi-Res Streaming")
+        )
+        streamingStationAdapter.setActiveStreamUrl(station.streamUrl)
+        exploreRadioAdapter.setActiveStreamUrl(station.streamUrl)
+        streamSearchRadioAdapter.setActiveStreamUrl(station.streamUrl)
+        Toast.makeText(
+            this,
+            tr("Memutar ${station.name} (${station.formatLabel})", "Streaming ${station.name} (${station.formatLabel})"),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun showAddCustomStreamDialog() {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val etName = EditText(this).apply {
+            hint = tr("Nama stasiun / lagu (opsional)", "Station / track name (optional)")
+            setSingleLine()
+        }
+        val etUrl = EditText(this).apply {
+            hint = "https://... (.flac / .wav / .dsf / Ogg-FLAC)"
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        container.addView(etName)
+        container.addView(etUrl)
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(tr("Tambah URL Stream Hi-Res", "Add Hi-Res Stream URL"))
+            .setView(container)
+            .setPositiveButton(tr("Simpan & Putar", "Save & Play")) { _, _ ->
+                val rawUrl = etUrl.text?.toString()?.trim() ?: ""
+                if (!rawUrl.startsWith("http://", true) && !rawUrl.startsWith("https://", true)) {
+                    Toast.makeText(this, tr("URL harus diawali http:// atau https://", "URL must start with http:// or https://"), Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                // Auto-convert Google Drive single file link to direct streaming URL
+                val gdFileId = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.extractGoogleDriveFileId(rawUrl)
+                val effectiveUrl = if (gdFileId != null) {
+                    com.hiresia.audioplayer.streaming.OpenFolderStreamClient.buildGoogleDriveDownloadUrl(gdFileId)
+                } else rawUrl
+                val item = com.hiresia.audioplayer.streaming.StreamingRepository.addCustomStream(
+                    etName.text?.toString() ?: "",
+                    effectiveUrl
+                )
+                selectStreamingSubTab(StreamingSubTab.CUSTOM)
+                playStreamingStation(item, com.hiresia.audioplayer.streaming.StreamingRepository.getCustomStreams())
+            }
+            .setNegativeButton(tr("Batal", "Cancel"), null)
+            .show()
+    }
+
+    private fun refreshServerStatusUi() {
+        val cfg = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+        if (cfg.isConfigured) {
+            streamBinding.tvServerStatusTitle.text = cfg.serverName.ifBlank { cfg.url.lineSequence().firstOrNull() ?: cfg.url }
+            streamBinding.tvServerStatusSub.text = if (cfg.serverType == com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER) {
+                val urls = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.parseMultipleUrls(cfg.url)
+                val isGdrive = urls.any { it.contains("drive.google.com", true) || it.contains("drive.usercontent.google.com", true) }
+                val label = if (isGdrive) "Google Drive" else "Folder URL"
+                if (urls.size > 1) {
+                    tr("$label · ${urls.size} link aktif", "$label · ${urls.size} active links")
+                } else {
+                    "$label · ${urls.firstOrNull() ?: cfg.url}"
+                }
+            } else {
+                "${cfg.username} · ${cfg.url}"
+            }
+            streamBinding.btnConfigureServer.text = tr("Ubah", "Edit")
+            streamBinding.layoutServerControls.visibility = View.VISIBLE
+            if (currentServerTracks.isEmpty()) {
+                loadServerSongs("")
+            } else {
+                streamBinding.tvServerEmptyHint.visibility = View.GONE
+                streamBinding.rvServerTracks.visibility = View.VISIBLE
+            }
+        } else {
+            streamBinding.tvServerStatusTitle.text = tr("Server / Folder Belum Terhubung", "No Server / Folder Connected")
+            streamBinding.tvServerStatusSub.text = "Google Drive Folder · Navidrome · Jellyfin · Open Folder URL"
+            streamBinding.btnConfigureServer.text = tr("Hubungkan", "Connect")
+            streamBinding.layoutServerControls.visibility = View.GONE
+            streamBinding.rvServerAlbums.visibility = View.GONE
+            streamBinding.rvServerTracks.visibility = View.GONE
+            streamBinding.tvServerEmptyHint.visibility = View.VISIBLE
+        }
+    }
+
+    private fun showConfigureServerDialog() {
+        val existing = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+        val d = resources.displayMetrics.density
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        val pad = (20 * d).toInt()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+
+        val radioGroup = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.VERTICAL
+        }
+        val rbOpenFolder = android.widget.RadioButton(this).apply {
+            id = View.generateViewId()
+            text = tr("Google Drive / Folder URL Terbuka", "Google Drive / Open Folder URL")
+        }
+        val rbSubsonic = android.widget.RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "OpenSubsonic / Navidrome"
+        }
+        val rbJellyfin = android.widget.RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Jellyfin"
+        }
+        radioGroup.addView(rbOpenFolder)
+        radioGroup.addView(rbSubsonic)
+        radioGroup.addView(rbJellyfin)
+
+        when (existing.serverType) {
+            com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER -> radioGroup.check(rbOpenFolder.id)
+            com.hiresia.audioplayer.streaming.MediaServerType.JELLYFIN -> radioGroup.check(rbJellyfin.id)
+            else -> if (!existing.isConfigured) radioGroup.check(rbOpenFolder.id) else radioGroup.check(rbSubsonic.id)
+        }
+
+        val tvHint = TextView(this).apply {
+            textSize = 12f
+            setTextColor(scheme.muted)
+            setPadding(0, (6 * d).toInt(), 0, (10 * d).toInt())
+            text = tr(
+                "Tambahkan 1 atau beberapa link folder/file Google Drive ('Siapa saja yang memiliki link') atau Folder URL terbuka.",
+                "Add 1 or multiple Google Drive folder/file links ('Anyone with the link') or open Folder URLs."
+            )
+        }
+
+        // Dynamic multi-field Google Drive / Open Folder link builder
+        val driveFieldsWrapper = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        val linksListContainer = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+        }
+        data class LinkRowHolder(val row: android.widget.LinearLayout, val tvNum: TextView, val edit: EditText)
+        val linkRows = mutableListOf<LinkRowHolder>()
+
+        fun renumberLinkRows() {
+            linkRows.forEachIndexed { idx, item ->
+                item.tvNum.text = "${idx + 1}"
+                item.edit.hint = tr("Link Google Drive / Folder #${idx + 1}", "Google Drive / Folder link #${idx + 1}")
+            }
+        }
+
+        lateinit var addLinkRow: (String, Boolean) -> LinkRowHolder
+        addLinkRow = { initialUrl: String, focus: Boolean ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_search_pill)
+                backgroundTintList = ColorStateList.valueOf(scheme.surface2)
+                setPadding((10 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    (46 * d).toInt()
+                ).apply {
+                    bottomMargin = (8 * d).toInt()
+                }
+            }
+
+            val tvNum = TextView(this).apply {
+                textSize = 11.5f
+                fontFeatureSettings = "tnum"
+                typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.NORMAL)
+                setTextColor(scheme.muted)
+                gravity = android.view.Gravity.CENTER
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    (20 * d).toInt(),
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = (4 * d).toInt()
+                }
+            }
+
+            val etLink = EditText(this).apply {
+                background = null
+                setText(initialUrl)
+                setTextColor(scheme.text)
+                setHintTextColor(scheme.muted)
+                textSize = 13f
+                setSingleLine()
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    0,
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    1f
+                )
+            }
+
+            val holder = LinkRowHolder(row, tvNum, etLink)
+
+            val btnRowPaste = TextView(this).apply {
+                text = tr("Tempel", "Paste")
+                textSize = 11.5f
+                typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.NORMAL)
+                setTextColor(scheme.accent)
+                setBackgroundResource(R.drawable.ripple_pill)
+                gravity = android.view.Gravity.CENTER
+                setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                setOnClickListener {
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                    val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()?.trim().orEmpty()
+                    val pasted = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.parseMultipleUrls(clipText)
+                    if (pasted.isEmpty()) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            tr("Clipboard tidak berisi link http/https", "Clipboard has no valid http/https link"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@setOnClickListener
+                    }
+                    etLink.setText(pasted.first())
+                    etLink.setSelection(etLink.text?.length ?: 0)
+                    if (pasted.size > 1) {
+                        val existingSet = linkRows.map { it.edit.text?.toString()?.trim().orEmpty() }.toMutableSet()
+                        for (extraUrl in pasted.drop(1)) {
+                            if (existingSet.add(extraUrl)) {
+                                addLinkRow(extraUrl, false)
+                            }
+                        }
+                    }
+                }
+            }
+
+            val btnRowRemove = android.widget.ImageButton(this).apply {
+                setImageResource(R.drawable.ic_close_white)
+                setBackgroundResource(R.drawable.ripple_circle)
+                imageTintList = ColorStateList.valueOf(scheme.muted)
+                alpha = 0.72f
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                val p = (8 * d).toInt()
+                setPadding(p, p, p, p)
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    (32 * d).toInt(),
+                    (32 * d).toInt()
+                )
+                contentDescription = tr("Hapus kolom", "Remove field")
+                setOnClickListener {
+                    if (linkRows.size > 1) {
+                        linkRows.remove(holder)
+                        linksListContainer.removeView(row)
+                        renumberLinkRows()
+                    } else {
+                        etLink.setText("")
+                    }
+                }
+            }
+
+            row.addView(tvNum)
+            row.addView(etLink)
+            row.addView(btnRowPaste)
+            row.addView(btnRowRemove)
+            linksListContainer.addView(row)
+            linkRows.add(holder)
+            renumberLinkRows()
+            if (focus) {
+                etLink.requestFocus()
+            }
+            holder
+        }
+
+        // Seed columns from saved links (1 column per saved URL), or start with 1 empty column
+        val initialDriveUrls = if (existing.serverType == com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER) {
+            com.hiresia.audioplayer.streaming.OpenFolderStreamClient.parseMultipleUrls(existing.url)
+        } else {
+            emptyList()
+        }
+        if (initialDriveUrls.isNotEmpty()) {
+            initialDriveUrls.forEach { addLinkRow(it, false) }
+        } else {
+            addLinkRow("", false)
+        }
+
+        val actionsRow = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (2 * d).toInt()
+                bottomMargin = (6 * d).toInt()
+            }
+        }
+
+        val btnAddField = TextView(this).apply {
+            text = tr("+ Tambah Kolom", "+ Add Field")
+            textSize = 12.5f
+            typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.NORMAL)
+            setTextColor(scheme.text)
+            setBackgroundResource(R.drawable.bg_pill_dark)
+            backgroundTintList = ColorStateList.valueOf(scheme.surface2)
+            foreground = ContextCompat.getDrawable(this@MainActivity, R.drawable.ripple_pill)
+            gravity = android.view.Gravity.CENTER
+            setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                marginEnd = (6 * d).toInt()
+            }
+            setOnClickListener {
+                addLinkRow("", true)
+            }
+        }
+
+        val btnPasteNewRow = TextView(this).apply {
+            text = tr("+ Dari Clipboard", "+ From Clipboard")
+            textSize = 12.5f
+            typeface = android.graphics.Typeface.create("sans-serif-bold", android.graphics.Typeface.NORMAL)
+            setTextColor(scheme.onAccent)
+            setBackgroundResource(R.drawable.bg_pill_lime)
+            backgroundTintList = ColorStateList.valueOf(scheme.accent)
+            foreground = ContextCompat.getDrawable(this@MainActivity, R.drawable.ripple_pill)
+            gravity = android.view.Gravity.CENTER
+            setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                0,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                marginStart = (6 * d).toInt()
+            }
+            setOnClickListener {
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString()?.trim().orEmpty()
+                val newUrls = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.parseMultipleUrls(clipText)
+                if (newUrls.isEmpty()) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        tr("Clipboard tidak berisi link http/https", "Clipboard has no valid http/https link"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@setOnClickListener
+                }
+                val existingSet = linkRows.map { it.edit.text?.toString()?.trim().orEmpty() }.filter { it.isNotEmpty() }.toMutableSet()
+                var addedCount = 0
+                for (u in newUrls) {
+                    if (!existingSet.add(u)) continue
+                    val emptyRow = linkRows.firstOrNull { it.edit.text?.toString()?.trim().isNullOrEmpty() }
+                    if (emptyRow != null) {
+                        emptyRow.edit.setText(u)
+                        emptyRow.edit.setSelection(u.length)
+                    } else {
+                        addLinkRow(u, false)
+                    }
+                    addedCount++
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    if (addedCount > 0) tr("Ditambahkan $addedCount link (Total ${existingSet.size})", "Added $addedCount link(s) (Total ${existingSet.size})")
+                    else tr("Link sudah ada di daftar", "Link already in the list"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        actionsRow.addView(btnAddField)
+        actionsRow.addView(btnPasteNewRow)
+        driveFieldsWrapper.addView(tvHint)
+        driveFieldsWrapper.addView(linksListContainer)
+        driveFieldsWrapper.addView(actionsRow)
+
+        // Single-URL & Auth fields for Navidrome/Subsonic and Jellyfin
+        val etUrl = EditText(this).apply {
+            setText(if (existing.serverType != com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER) existing.url else "")
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val etUser = EditText(this).apply {
+            hint = tr("Nama pengguna", "Username")
+            setText(existing.username)
+            setSingleLine()
+        }
+        val etPass = EditText(this).apply {
+            hint = tr("Kata sandi", "Password")
+            setText(existing.password)
+            setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+
+        fun updateFieldsForChecked(checkedId: Int) {
+            when (checkedId) {
+                rbOpenFolder.id -> {
+                    driveFieldsWrapper.visibility = View.VISIBLE
+                    etUrl.visibility = View.GONE
+                    etUser.visibility = View.GONE
+                    etPass.visibility = View.GONE
+                }
+                rbJellyfin.id -> {
+                    driveFieldsWrapper.visibility = View.GONE
+                    etUrl.visibility = View.VISIBLE
+                    etUrl.hint = "URL Jellyfin (e.g. http://192.168.1.10:8096)"
+                    etUser.visibility = View.VISIBLE
+                    etPass.visibility = View.VISIBLE
+                }
+                else -> {
+                    driveFieldsWrapper.visibility = View.GONE
+                    etUrl.visibility = View.VISIBLE
+                    etUrl.hint = "URL Server (e.g. http://192.168.1.10:4533)"
+                    etUser.visibility = View.VISIBLE
+                    etPass.visibility = View.VISIBLE
+                }
+            }
+        }
+        updateFieldsForChecked(radioGroup.checkedRadioButtonId)
+        radioGroup.setOnCheckedChangeListener { _, checkedId -> updateFieldsForChecked(checkedId) }
+
+        container.addView(radioGroup)
+        container.addView(driveFieldsWrapper)
+        container.addView(etUrl)
+        container.addView(etUser)
+        container.addView(etPass)
+
+        val dialogScroll = android.widget.ScrollView(this).apply {
+            addView(container)
+        }
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(tr("Hubungkan Server / Folder", "Connect Server / Folder"))
+            .setView(dialogScroll)
+            .setPositiveButton(tr("Hubungkan", "Connect")) { _, _ ->
+                val url = etUrl.text?.toString()?.trim() ?: ""
+                val user = etUser.text?.toString()?.trim() ?: ""
+                val pass = etPass.text?.toString() ?: ""
+                val checkedId = radioGroup.checkedRadioButtonId
+                if (checkedId == rbOpenFolder.id) {
+                    val combinedRaw = linkRows.mapNotNull { it.edit.text?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                        .joinToString("\n")
+                    val parsedUrls = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.parseMultipleUrls(combinedRaw)
+                    if (parsedUrls.isEmpty()) {
+                        Toast.makeText(this, tr("Minimal 1 URL folder/file yang diawali http:// atau https://", "Enter at least 1 http:// or https:// folder/file URL"), Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    val normalizedUrls = parsedUrls.joinToString("\n")
+                    streamBinding.pbServerLoading.visibility = View.VISIBLE
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val listRes = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.listFolder(normalizedUrls, forceRefresh = true)
+                        withContext(Dispatchers.Main) {
+                            streamBinding.pbServerLoading.visibility = View.GONE
+                            listRes.onSuccess { listing ->
+                                if (listing.tracks.isEmpty() && listing.subFolders.isEmpty()) {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        tr(
+                                            "Tidak ada file audio ditemukan. Pastikan folder berisi file FLAC/MP3/WAV/M4A dan aksesnya terbuka (Siapa saja yang memiliki link).",
+                                            "No audio files found. Make sure the folder contains FLAC/MP3/WAV/M4A files and is set to 'Anyone with the link'."
+                                        ),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    return@onSuccess
+                                }
+                                val saved = com.hiresia.audioplayer.streaming.SubsonicServerConfig(
+                                    url = normalizedUrls,
+                                    serverName = listing.folderName,
+                                    serverType = com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER
+                                )
+                                com.hiresia.audioplayer.streaming.StreamingRepository.saveSubsonicConfig(saved)
+                                currentServerTracks = listing.tracks
+                                serverTrackAdapter.updateTracks(listing.tracks)
+                                updateServerAlbumsLayoutMode(foldersOnly = listing.tracks.isEmpty() && listing.subFolders.isNotEmpty())
+                                serverAlbumAdapter.updateAlbums(listing.subFolders)
+                                streamBinding.rvServerAlbums.visibility = if (listing.subFolders.isNotEmpty()) View.VISIBLE else View.GONE
+                                streamBinding.rvServerTracks.visibility = if (listing.tracks.isNotEmpty()) View.VISIBLE else View.GONE
+                                streamBinding.tvServerEmptyHint.visibility = View.GONE
+                                selectStreamingSubTab(StreamingSubTab.SERVER)
+                                val summary = when {
+                                    listing.tracks.isNotEmpty() && listing.subFolders.isNotEmpty() ->
+                                        tr("Terhubung: ${listing.tracks.size} lagu & ${listing.subFolders.size} folder", "Connected: ${listing.tracks.size} songs & ${listing.subFolders.size} folders")
+                                    listing.tracks.isNotEmpty() ->
+                                        tr("Terhubung: ${listing.tracks.size} lagu siap diputar", "Connected: ${listing.tracks.size} songs ready")
+                                    else ->
+                                        tr("Terhubung: ${listing.subFolders.size} subfolder ditemukan", "Connected: ${listing.subFolders.size} subfolders found")
+                                }
+                                Toast.makeText(this@MainActivity, summary, Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    tr("Gagal membuka folder: ${err.message}", "Failed to open folder: ${err.message}"),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                    return@setPositiveButton
+                }
+
+                val isJellyfin = checkedId == rbJellyfin.id
+                if (url.isBlank() || user.isBlank()) {
+                    Toast.makeText(this, tr("URL dan username wajib diisi", "Server URL and username are required"), Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                streamBinding.pbServerLoading.visibility = View.VISIBLE
+                lifecycleScope.launch(Dispatchers.IO) {
+                    if (isJellyfin) {
+                        val authRes = com.hiresia.audioplayer.streaming.JellyfinClient.authenticate(url, user, pass)
+                        withContext(Dispatchers.Main) {
+                            streamBinding.pbServerLoading.visibility = View.GONE
+                            authRes.onSuccess { auth ->
+                                val saved = com.hiresia.audioplayer.streaming.SubsonicServerConfig(
+                                    url = url,
+                                    username = user,
+                                    password = pass,
+                                    serverName = auth.serverName,
+                                    serverType = com.hiresia.audioplayer.streaming.MediaServerType.JELLYFIN,
+                                    accessToken = auth.accessToken,
+                                    userId = auth.userId
+                                )
+                                com.hiresia.audioplayer.streaming.StreamingRepository.saveSubsonicConfig(saved)
+                                currentServerTracks = emptyList()
+                                selectStreamingSubTab(StreamingSubTab.SERVER)
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    tr("Terhubung ke ${auth.serverName}", "Connected to ${auth.serverName}"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    tr("Gagal terhubung Jellyfin: ${err.message}", "Jellyfin connection failed: ${err.message}"),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    } else {
+                        val candidate = com.hiresia.audioplayer.streaming.SubsonicServerConfig(
+                            url = url,
+                            username = user,
+                            password = pass,
+                            serverType = com.hiresia.audioplayer.streaming.MediaServerType.OPENSUBSONIC
+                        )
+                        val pingRes = com.hiresia.audioplayer.streaming.OpenSubsonicClient.ping(candidate)
+                        withContext(Dispatchers.Main) {
+                            streamBinding.pbServerLoading.visibility = View.GONE
+                            pingRes.onSuccess { info ->
+                                val saved = candidate.copy(serverName = info.ifBlank { "OpenSubsonic" })
+                                com.hiresia.audioplayer.streaming.StreamingRepository.saveSubsonicConfig(saved)
+                                currentServerTracks = emptyList()
+                                selectStreamingSubTab(StreamingSubTab.SERVER)
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    tr("Terhubung ke $info", "Connected to $info"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    tr("Gagal terhubung: ${err.message}", "Connection failed: ${err.message}"),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(tr("Batal", "Cancel"), null)
+
+        if (existing.isConfigured) {
+            builder.setNeutralButton(tr("Putuskan", "Disconnect")) { _, _ ->
+                com.hiresia.audioplayer.streaming.StreamingRepository.clearSubsonicConfig()
+                currentServerTracks = emptyList()
+                serverTrackAdapter.updateTracks(emptyList())
+                serverAlbumAdapter.updateAlbums(emptyList())
+                refreshServerStatusUi()
+            }
+        }
+        builder.show()
+    }
+
+    private fun updateServerAlbumsLayoutMode(foldersOnly: Boolean) {
+        val d = resources.displayMetrics.density
+        if (foldersOnly) {
+            if (streamBinding.rvServerAlbums.layoutManager !is GridLayoutManager) {
+                streamBinding.rvServerAlbums.layoutManager = GridLayoutManager(this, 2)
+                serverAlbumAdapter = StreamingAlbumAdapter(emptyList(), isGridMode = true) { album ->
+                    openStreamAlbumDetail(album)
+                }
+                streamBinding.rvServerAlbums.adapter = serverAlbumAdapter
+                val pad = (14 * d).toInt()
+                streamBinding.rvServerAlbums.setPadding(pad, 0, pad, 0)
+            }
+        } else {
+            val cur = streamBinding.rvServerAlbums.layoutManager
+            if (cur is GridLayoutManager || cur == null) {
+                streamBinding.rvServerAlbums.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+                serverAlbumAdapter = StreamingAlbumAdapter(emptyList(), isGridMode = false) { album ->
+                    openStreamAlbumDetail(album)
+                }
+                streamBinding.rvServerAlbums.adapter = serverAlbumAdapter
+                streamBinding.rvServerAlbums.setPadding((20 * d).toInt(), 0, (8 * d).toInt(), 0)
+            }
+        }
+    }
+
+    private fun loadServerSongs(query: String) {
+        val cfg = com.hiresia.audioplayer.streaming.StreamingRepository.getSubsonicConfig()
+        if (!cfg.isConfigured) return
+        streamBinding.pbServerLoading.visibility = View.VISIBLE
+        streamBinding.tvServerEmptyHint.visibility = View.GONE
+        if (cfg.serverType == com.hiresia.audioplayer.streaming.MediaServerType.OPEN_FOLDER) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val res = com.hiresia.audioplayer.streaming.OpenFolderStreamClient.listFolder(
+                    folderUrl = cfg.url,
+                    username = cfg.username,
+                    password = cfg.password,
+                    queryFilter = query
+                )
+                withContext(Dispatchers.Main) {
+                    streamBinding.pbServerLoading.visibility = View.GONE
+                    res.onSuccess { listing ->
+                        currentServerTracks = listing.tracks
+                        serverTrackAdapter.updateTracks(listing.tracks)
+                        updateServerAlbumsLayoutMode(foldersOnly = listing.tracks.isEmpty() && listing.subFolders.isNotEmpty())
+                        serverAlbumAdapter.updateAlbums(listing.subFolders)
+                        streamBinding.rvServerAlbums.visibility = if (listing.subFolders.isNotEmpty()) View.VISIBLE else View.GONE
+                        if (listing.tracks.isEmpty() && listing.subFolders.isEmpty()) {
+                            streamBinding.rvServerTracks.visibility = View.GONE
+                            streamBinding.tvServerEmptyHint.text = tr("Tidak ada file audio ditemukan di folder ini.", "No audio files found in this folder.")
+                            streamBinding.tvServerEmptyHint.visibility = View.VISIBLE
+                        } else {
+                            streamBinding.tvServerEmptyHint.visibility = View.GONE
+                            streamBinding.rvServerTracks.visibility = if (listing.tracks.isNotEmpty()) View.VISIBLE else View.GONE
+                        }
+                    }.onFailure { err ->
+                        streamBinding.rvServerTracks.visibility = View.GONE
+                        streamBinding.tvServerEmptyHint.text = tr("Gagal membuka folder: ${err.message}", "Failed to open folder: ${err.message}")
+                        streamBinding.tvServerEmptyHint.visibility = View.VISIBLE
+                    }
+                }
+            }
+            return
+        }
+        val isJellyfin = cfg.serverType == com.hiresia.audioplayer.streaming.MediaServerType.JELLYFIN
+        lifecycleScope.launch(Dispatchers.IO) {
+            supervisorScope {
+                val songsDef = async {
+                    if (isJellyfin) {
+                        com.hiresia.audioplayer.streaming.JellyfinClient.getSongs(cfg, query, 40)
+                    } else if (query.isBlank()) {
+                        com.hiresia.audioplayer.streaming.OpenSubsonicClient.getRandomSongs(cfg, 40)
+                            .map { list -> list.map { it.toAudioTrack() } }
+                    } else {
+                        com.hiresia.audioplayer.streaming.OpenSubsonicClient.searchSongs(cfg, query, 40)
+                            .map { list -> list.map { it.toAudioTrack() } }
+                    }
+                }
+                val albumsDef = if (query.isBlank()) {
+                    async {
+                        if (isJellyfin) {
+                            com.hiresia.audioplayer.streaming.JellyfinClient.getAlbums(cfg, 16)
+                        } else {
+                            com.hiresia.audioplayer.streaming.OpenSubsonicClient.getAlbums(cfg, "newest", 16)
+                                .map { list ->
+                                    list.map {
+                                        com.hiresia.audioplayer.streaming.StreamingAlbum(
+                                            id = it.id,
+                                            title = it.title,
+                                            artist = it.artist,
+                                            coverUrl = it.coverArtUrl,
+                                            badge = "SERVER RAW",
+                                            source = com.hiresia.audioplayer.streaming.StreamingAlbumSource.SUBSONIC
+                                        )
+                                    }
+                                }
+                        }
+                    }
+                } else null
+
+                val res = songsDef.await()
+                val mappedAlbums = albumsDef?.await()?.getOrDefault(emptyList()) ?: emptyList()
+
+                withContext(Dispatchers.Main) {
+                    streamBinding.pbServerLoading.visibility = View.GONE
+                    if (mappedAlbums.isNotEmpty()) {
+                        updateServerAlbumsLayoutMode(foldersOnly = false)
+                        serverAlbumAdapter.updateAlbums(mappedAlbums)
+                        streamBinding.rvServerAlbums.visibility = View.VISIBLE
+                    } else if (query.isNotBlank()) {
+                        streamBinding.rvServerAlbums.visibility = View.GONE
+                    }
+
+                    res.onSuccess { tracks ->
+                        currentServerTracks = tracks
+                        serverTrackAdapter.updateTracks(currentServerTracks)
+                        if (currentServerTracks.isEmpty()) {
+                            streamBinding.rvServerTracks.visibility = View.GONE
+                            streamBinding.tvServerEmptyHint.text = tr("Tidak ada lagu ditemukan di server.", "No songs found on server.")
+                            streamBinding.tvServerEmptyHint.visibility = View.VISIBLE
+                        } else {
+                            streamBinding.tvServerEmptyHint.visibility = View.GONE
+                            streamBinding.rvServerTracks.visibility = View.VISIBLE
+                        }
+                    }.onFailure { err ->
+                        streamBinding.rvServerTracks.visibility = View.GONE
+                        streamBinding.tvServerEmptyHint.text = tr("Gagal memuat dari server: ${err.message}", "Failed to load from server: ${err.message}")
+                        streamBinding.tvServerEmptyHint.visibility = View.VISIBLE
+                    }
+                }
+            }
         }
     }
 
@@ -1306,6 +2897,7 @@ class MainActivity : AppCompatActivity() {
             }
             val albums = MediaRepository.getAlbums(allTracks)
             val artists = MediaRepository.getArtists(allTracks)
+            val likedCount = db.getLikedTracks().size
 
             if (currentHeroTrack == null && allTracks.isNotEmpty()) {
                 currentHeroTrack = MediaRepository.ensureTrackArtwork(allTracks.random())
@@ -1314,6 +2906,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             withContext(Dispatchers.Main) {
+                binding.tvQuickDisukaiSub.text = AppLanguageManager.formatSongsCount(likedCount)
                 bindHeroMixTrackUi(currentHeroTrack, animateDirection = 0)
                 homeRecentCarouselAdapter.updateTracks(recents)
                 homeAlbumCarouselAdapter.updateAlbums(albums)
@@ -1400,12 +2993,25 @@ class MainActivity : AppCompatActivity() {
                 }
                 popup.show()
             },
-            onAddSongToGroupClick = { group ->
-                showSelectTracksDialog { selectedTracks ->
-                    QueueManager.addCustomTracks(selectedTracks)
-                    refreshQueueView()
-                    Toast.makeText(this, tr("${selectedTracks.size} lagu ditambahkan ke antrean", "${selectedTracks.size} songs added to queue"), Toast.LENGTH_SHORT).show()
-                }
+            onAddSongToGroupClick = { _ ->
+                val options = arrayOf(
+                    tr("Lagu Lokal dari Pustaka", "Local Songs from Library"),
+                    tr("Cari & Tambah Stream Online", "Search & Add Online Stream")
+                )
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(tr("Tambah Lagu ke Antrean", "Add Songs to Queue"))
+                    .setItems(options) { _, which ->
+                        if (which == 0) {
+                            showSelectTracksDialog { selectedTracks ->
+                                QueueManager.addCustomTracks(selectedTracks)
+                                refreshQueueView()
+                                Toast.makeText(this, tr("${selectedTracks.size} lagu ditambahkan ke antrean", "${selectedTracks.size} songs added to queue"), Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            showAddStreamToQueueBottomSheet()
+                        }
+                    }
+                    .show()
             },
             onToggleExpand = { group ->
                 QueueManager.toggleGroupExpanded(group.id)
@@ -1429,6 +3035,10 @@ class MainActivity : AppCompatActivity() {
                 QueueManager.clearQueue()
                 Toast.makeText(this, "Antrean telah dikosongkan", Toast.LENGTH_SHORT).show()
             }
+        }
+
+        binding.btnHeaderAddQueue.setOnClickListener {
+            showAddQueueBottomSheet()
         }
 
         binding.btnBottomAddQueue.setOnClickListener {
@@ -1534,17 +3144,22 @@ class MainActivity : AppCompatActivity() {
         sheetBinding.tvSheetTitle.setTextColor(scheme.text)
         sheetBinding.tvLabelAddSongs.setTextColor(scheme.text)
         sheetBinding.tvLabelAddPlaylist.setTextColor(scheme.text)
+        sheetBinding.tvLabelAddStream.setTextColor(scheme.text)
         sheetBinding.tvSubAddSongs.setTextColor(scheme.muted)
         sheetBinding.tvSubAddPlaylist.setTextColor(scheme.muted)
+        sheetBinding.tvSubAddStream.setTextColor(scheme.muted)
         sheetBinding.viewDividerAddQueue.setBackgroundColor(scheme.line)
+        sheetBinding.viewDividerAddQueue2.setBackgroundColor(scheme.line)
 
         // Circle background matches active palette (Aegean Blue #1664B0 on Aegean)
         sheetBinding.layoutIconAddSongs.backgroundTintList = cslAccent
         sheetBinding.layoutIconAddPlaylist.backgroundTintList = cslAccent
+        sheetBinding.layoutIconAddStream.backgroundTintList = cslAccent
 
         // Logo lambang di menu tambah antrean: HARUS TERANG (scheme.onAccent #F6F7E8)
         sheetBinding.ivIconAddSongs.imageTintList = cslOnAccent
         sheetBinding.ivIconAddPlaylist.imageTintList = cslOnAccent
+        sheetBinding.ivIconAddStream.imageTintList = cslOnAccent
 
         sheetBinding.btnOptionAddSongs.setOnClickListener {
             dialog.dismiss()
@@ -1570,7 +3185,193 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        sheetBinding.btnOptionAddStream.setOnClickListener {
+            dialog.dismiss()
+            showAddStreamToQueueBottomSheet()
+        }
+
         AppLanguageManager.applyLanguageToViewTree(sheetBinding.root)
+        dialog.show()
+    }
+
+    private fun showStreamTrackOptionsDialog(track: AudioTrack) {
+        val options = arrayOf(
+            tr("Tambahkan ke Antrean", "Add to Queue"),
+            tr("Putar Berikutnya", "Play Next"),
+            tr("Detail Format Audio", "Audio Format Details")
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(track.title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        QueueManager.addCustomTracks(listOf(track))
+                        if (currentNavTab == MainNavTab.ANTREAN) refreshQueueView()
+                        Toast.makeText(this, tr("Ditambahkan ke antrean", "Added to queue"), Toast.LENGTH_SHORT).show()
+                    }
+                    1 -> {
+                        QueueManager.insertNextTrack(track)
+                        if (currentNavTab == MainNavTab.ANTREAN) refreshQueueView()
+                        Toast.makeText(this, tr("Akan diputar berikutnya", "Playing next"), Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> showTechnicalDetailsDialog(track)
+                }
+            }
+            .show()
+    }
+
+    private fun showAddStreamToQueueBottomSheet() {
+        val dialog = BottomSheetDialog(this, R.style.Theme_Hiresia)
+        val sheetBinding = BottomSheetAddStreamQueueBinding.inflate(layoutInflater)
+        dialog.setContentView(sheetBinding.root)
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        sheetBinding.rootAddStreamQueue.backgroundTintList = ColorStateList.valueOf(scheme.surface)
+        sheetBinding.tvQueueStreamTitle.setTextColor(scheme.text)
+        sheetBinding.btnQueueStreamDone.backgroundTintList = ColorStateList.valueOf(scheme.accent)
+        sheetBinding.btnQueueStreamDone.setTextColor(scheme.onAccent)
+        sheetBinding.layoutQueueStreamSearchBar.backgroundTintList = ColorStateList.valueOf(scheme.surface2)
+        sheetBinding.ivQueueStreamSearchIcon.imageTintList = ColorStateList.valueOf(scheme.muted)
+        sheetBinding.etQueueStreamSearch.setTextColor(scheme.text)
+        sheetBinding.etQueueStreamSearch.setHintTextColor(scheme.muted)
+        sheetBinding.btnQueueStreamSearchGo.imageTintList = ColorStateList.valueOf(scheme.accent)
+        sheetBinding.btnClearQueueStreamSearch.imageTintList = ColorStateList.valueOf(scheme.muted)
+        sheetBinding.tvQueueStreamHint.setTextColor(scheme.muted)
+        sheetBinding.pbQueueStreamLoading.indeterminateTintList = ColorStateList.valueOf(scheme.accent)
+
+        val pickerAdapter = StreamQueuePickerAdapter(
+            tracks = emptyList(),
+            onAddTrack = { track ->
+                QueueManager.addCustomTracks(listOf(track))
+                refreshQueueView()
+                Toast.makeText(
+                    this,
+                    tr("Ditambahkan ke antrean: ${track.title}", "Added to queue: ${track.title}"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onPlayNext = { track ->
+                QueueManager.insertNextTrack(track)
+                refreshQueueView()
+                Toast.makeText(
+                    this,
+                    tr("Akan diputar berikutnya: ${track.title}", "Playing next: ${track.title}"),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+        sheetBinding.rvQueueStreamResults.layoutManager = LinearLayoutManager(this)
+        sheetBinding.rvQueueStreamResults.itemAnimator = null
+        sheetBinding.rvQueueStreamResults.adapter = pickerAdapter
+
+        var searchJob: kotlinx.coroutines.Job? = null
+
+        fun loadInitialRecommendations() {
+            val cached = ArrayList<AudioTrack>().apply {
+                addAll(currentServerTracks.take(10))
+                addAll(explorePopularTracks.take(12))
+            }
+            if (cached.isNotEmpty()) {
+                sheetBinding.pbQueueStreamLoading.visibility = View.GONE
+                sheetBinding.tvQueueStreamHint.text = tr(
+                    "Rekomendasi stream — ketuk + untuk tambah, tekan lama untuk Putar Berikutnya",
+                    "Recommended streams — tap + to queue, long-press for Play Next"
+                )
+                pickerAdapter.updateTracks(cached)
+                return
+            }
+            sheetBinding.pbQueueStreamLoading.visibility = View.VISIBLE
+            sheetBinding.tvQueueStreamHint.text = tr("Memuat rekomendasi stream...", "Loading stream recommendations...")
+            searchJob?.cancel()
+            searchJob = lifecycleScope.launch(Dispatchers.IO) {
+                val list = com.hiresia.audioplayer.streaming.StreamingModuleRegistry.getQuickFeaturedTracks(8)
+                withContext(Dispatchers.Main) {
+                    if (!dialog.isShowing) return@withContext
+                    sheetBinding.pbQueueStreamLoading.visibility = View.GONE
+                    if (list.isEmpty()) {
+                        sheetBinding.tvQueueStreamHint.text = tr(
+                            "Ketik judul lagu atau artis untuk mencari stream online",
+                            "Type a song title or artist to search online streams"
+                        )
+                    } else {
+                        sheetBinding.tvQueueStreamHint.text = tr(
+                            "Rekomendasi stream — ketuk + untuk tambah, tekan lama untuk Putar Berikutnya",
+                            "Recommended streams — tap + to queue, long-press for Play Next"
+                        )
+                    }
+                    pickerAdapter.updateTracks(list)
+                }
+            }
+        }
+
+        fun runSearch(query: String) {
+            val clean = query.trim()
+            if (clean.isEmpty()) {
+                loadInitialRecommendations()
+                return
+            }
+            sheetBinding.pbQueueStreamLoading.visibility = View.VISIBLE
+            sheetBinding.tvQueueStreamHint.text = tr("Mencari \"$clean\"...", "Searching \"$clean\"...")
+            searchJob?.cancel()
+            searchJob = lifecycleScope.launch(Dispatchers.IO) {
+                val results = com.hiresia.audioplayer.streaming.StreamingModuleRegistry.searchAllTracks(clean, perProviderLimit = 10)
+                withContext(Dispatchers.Main) {
+                    if (!dialog.isShowing) return@withContext
+                    if (sheetBinding.etQueueStreamSearch.text?.toString()?.trim() != clean) return@withContext
+                    sheetBinding.pbQueueStreamLoading.visibility = View.GONE
+                    pickerAdapter.updateTracks(results)
+                    sheetBinding.tvQueueStreamHint.text = if (results.isEmpty()) {
+                        tr("Tidak ada hasil stream untuk \"$clean\"", "No stream results for \"$clean\"")
+                    } else {
+                        tr(
+                            "${results.size} lagu ditemukan — ketuk + untuk tambah ke antrean",
+                            "${results.size} songs found — tap + to add to queue"
+                        )
+                    }
+                }
+            }
+        }
+
+        sheetBinding.etQueueStreamSearch.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString()?.trim() ?: ""
+                sheetBinding.btnClearQueueStreamSearch.visibility = if (q.isNotEmpty()) View.VISIBLE else View.GONE
+                searchJob?.cancel()
+                if (q.isEmpty()) {
+                    loadInitialRecommendations()
+                } else if (q.length >= 2) {
+                    searchJob = lifecycleScope.launch {
+                        delay(500L)
+                        runSearch(q)
+                    }
+                }
+            }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        })
+
+        sheetBinding.btnClearQueueStreamSearch.setOnClickListener {
+            sheetBinding.etQueueStreamSearch.setText("")
+        }
+        sheetBinding.btnQueueStreamSearchGo.setOnClickListener {
+            runSearch(sheetBinding.etQueueStreamSearch.text?.toString() ?: "")
+        }
+        sheetBinding.etQueueStreamSearch.setOnEditorActionListener { _, _, _ ->
+            runSearch(sheetBinding.etQueueStreamSearch.text?.toString() ?: "")
+            true
+        }
+        sheetBinding.btnQueueStreamDone.setOnClickListener {
+            dialog.dismiss()
+        }
+        dialog.setOnDismissListener {
+            searchJob?.cancel()
+            refreshQueueView()
+        }
+
+        AppLanguageManager.applyLanguageToViewTree(sheetBinding.root)
+        loadInitialRecommendations()
         dialog.show()
     }
 
@@ -1709,6 +3510,10 @@ class MainActivity : AppCompatActivity() {
         binding.sbNowPlaying.max = curState.totalDurationMs.toInt()
         binding.sbNowPlaying.progress = curState.currentPositionMs.toInt()
         binding.tvNowPlayingPosition.text = formatDuration(curState.currentPositionMs)
+        animateNowPlayingCoverScale(curState.isPlaying, immediate = true)
+        binding.tvNowPlayingVolumeLabel.text = formatCompactNowPlayingVolumeLabel()
+        updateNowPlayingEqUi()
+        updateNowPlayingSignalStyle(curState)
         sheet.animate().cancel()
         val h = if (sheet.height > 0) sheet.height.toFloat() else resources.displayMetrics.heightPixels.toFloat()
         sheet.translationY = h
@@ -1812,6 +3617,7 @@ class MainActivity : AppCompatActivity() {
             binding.btnNowPlayingPlayPause.setImageResource(
                 if (isPlaying) R.drawable.ic_pause_black else R.drawable.ic_play_black
             )
+            animateNowPlayingCoverScale(isPlaying, immediate = false)
         }
 
         binding.btnNowPlayingPrev.setOnClickListener {
@@ -1824,6 +3630,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnNowPlayingHeart.setOnClickListener {
             val cur = AudioPlayerController.playbackState.value.currentTrack ?: return@setOnClickListener
+            if (cur.id < 0L) {
+                Toast.makeText(
+                    this@MainActivity,
+                    tr("Lagu streaming tidak disimpan ke daftar lokal", "Streaming tracks are not saved to local favorites"),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
             val newLiked = !cur.isLiked
             cur.isLiked = newLiked
             lifecycleScope.launch(Dispatchers.IO) {
@@ -1831,9 +3645,8 @@ class MainActivity : AppCompatActivity() {
                 db.setTrackLiked(cur.id, newLiked)
                 allTracks = MediaRepository.loadLocalTracks(this@MainActivity)
                 withContext(Dispatchers.Main) {
-                    binding.btnNowPlayingHeart.setImageResource(
-                        if (newLiked) R.drawable.ic_card_heart else R.drawable.ic_heart_outline
-                    )
+                    updateNowPlayingHeartUi(newLiked)
+                    binding.tvQuickDisukaiSub.text = AppLanguageManager.formatSongsCount(allTracks.count { it.isLiked })
                     refreshLibraryView()
                     val msg = if (newLiked) "Ditambahkan ke Disukai" else "Dihapus dari Disukai"
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
@@ -1883,7 +3696,7 @@ class MainActivity : AppCompatActivity() {
 
     private val audiophileVolumeController by lazy {
         AudiophileVolumeController(this) {
-            binding.tvNowPlayingVolumeLabel.text = AudioPlayerController.getNowPlayingVolumeLabel()
+            binding.tvNowPlayingVolumeLabel.text = formatCompactNowPlayingVolumeLabel()
         }
     }
 
@@ -1927,7 +3740,7 @@ class MainActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             AudioPlayerController.volumeFraction.collectLatest {
-                binding.tvNowPlayingVolumeLabel.text = AudioPlayerController.getNowPlayingVolumeLabel()
+                binding.tvNowPlayingVolumeLabel.text = formatCompactNowPlayingVolumeLabel()
             }
         }
         lifecycleScope.launch {
@@ -1945,25 +3758,35 @@ class MainActivity : AppCompatActivity() {
         val track = state.currentTrack
         if (track == null) {
             displayedTrackId = -1L
+            displayedTrackMetaKey = ""
+            displayedFormatKey = ""
             displayedLiked = null
             displayedIsPlaying = null
             displayedRepeatMode = null
             displayedOutputDevice = null
-            displayedBitPerfect = null
+            displayedSignalBadge = null
             binding.layoutMiniPlayer.visibility = View.GONE
+            if (::streamingStationAdapter.isInitialized) {
+                streamingStationAdapter.setActiveStreamUrl("")
+            }
             return
         }
 
-        // 1. Static Metadata Update (ONLY WHEN TRACK CHANGES - NEVER RESET TEXT WHILE PLAYING!)
-        if (displayedTrackId != track.id) {
+        // 1. Static & Live Metadata Update (ONLY WHEN TRACK OR LIVE STREAM METADATA CHANGES)
+        val metaKey = "${track.id}|${track.title}|${track.artist}|${track.albumArtUri}"
+        if (displayedTrackId != track.id || displayedTrackMetaKey != metaKey) {
+            val trackChanged = displayedTrackId != track.id
             displayedTrackId = track.id
+            displayedTrackMetaKey = metaKey
+
+            val sourceLabel = track.getSourceLabel(AudioSettingsRepository.isEnglish)
 
             // Mini Player Track info
             if (binding.tvMiniTrackTitle.text.toString() != track.title) {
                 binding.tvMiniTrackTitle.text = track.title
             }
             binding.tvMiniTrackTitle.restartMarquee()
-            binding.tvMiniTrackArtist.text = track.artist
+            binding.tvMiniTrackArtist.text = if (track.isOnlineSource) "$sourceLabel · ${track.artist}" else track.artist
             binding.layoutMiniBadge.visibility = View.GONE
 
             val miniPlaceholder = AudioSettingsRepository.getDefaultCoverResId()
@@ -1978,17 +3801,18 @@ class MainActivity : AppCompatActivity() {
             }
 
             // Now Playing Sheet Track info
+            FormatBadgeStyler.applySourceBadge(binding.tvNowPlayingSourceBadge, track, large = true)
             if (binding.tvNowPlayingTitle.text.toString() != track.title) {
                 binding.tvNowPlayingTitle.text = track.title
             }
             binding.tvNowPlayingTitle.restartMarquee()
             binding.tvNowPlayingArtist.text = track.artist
-            binding.tvNowPlayingDuration.text = formatDuration(state.totalDurationMs)
+            binding.tvNowPlayingDuration.text = if (state.isLiveStream) "LIVE" else formatDuration(state.totalDurationMs)
+            binding.sbNowPlaying.isEnabled = !state.isLiveStream
 
             binding.tvNowPlayingSubHeader.text = tr("Sedang diputar dari", "Playing from")
             val rawOrigin = if (track.originGroupName.isNotBlank()) track.originGroupName else (currentOpenedPlaylist?.name ?: tr("Pustaka", "Library"))
             binding.tvNowPlayingPlaylistOrigin.text = AppLanguageManager.translateString(rawOrigin)
-            binding.tvAudioSourceInfo.text = track.technicalFormatString
 
             val coverPlaceholder = AudioSettingsRepository.getDefaultCoverResId()
             if (track.albumArtUri != null) {
@@ -2022,11 +3846,39 @@ class MainActivity : AppCompatActivity() {
             }
 
             // Force sync of icons on track change
-            displayedLiked = null
-            displayedIsPlaying = null
-            displayedPositionSec = -1L
-            binding.tvNowPlayingVolumeLabel.text = AudioPlayerController.getNowPlayingVolumeLabel()
-            refreshHomeCarousels()
+            if (trackChanged) {
+                displayedLiked = null
+                displayedIsPlaying = null
+                displayedPositionSec = -1L
+                displayedFormatKey = ""
+                binding.tvNowPlayingVolumeLabel.text = formatCompactNowPlayingVolumeLabel()
+                if (track.id > 0L) {
+                    refreshHomeCarousels()
+                }
+                if (::streamingStationAdapter.isInitialized) {
+                    streamingStationAdapter.setActiveStreamUrl(track.path)
+                    exploreRadioAdapter.setActiveStreamUrl(track.path)
+                    streamSearchRadioAdapter.setActiveStreamUrl(track.path)
+                }
+            }
+        }
+
+        // Dynamic Format, Duration & Stream Buffering Indicator (updates automatically when decoder detects real rate/bit-depth/duration)
+        val formatKey = "${track.format}|${track.sampleRate}|${track.bitDepth}|${state.totalDurationMs}|${state.isLiveStream}|${state.isBufferingStream}|${state.outputDeviceName}"
+        if (displayedFormatKey != formatKey) {
+            displayedFormatKey = formatKey
+            binding.tvAudioSourceInfo.text = if (state.isLiveStream) {
+                "LIVE · ${track.technicalFormatString}"
+            } else {
+                track.technicalFormatString
+            }
+            binding.tvAudioOutputInfo.text = if (state.isBufferingStream) {
+                tr("Menghubungkan stream...", "Buffering stream...")
+            } else {
+                state.outputDeviceName
+            }
+            binding.tvNowPlayingDuration.text = if (state.isLiveStream) "LIVE" else formatDuration(state.totalDurationMs)
+            binding.sbNowPlaying.isEnabled = !state.isLiveStream
         }
 
         // Visibility of Mini Player
@@ -2046,6 +3898,10 @@ class MainActivity : AppCompatActivity() {
             val playPauseIcon = if (state.isPlaying) R.drawable.ic_pause_black else R.drawable.ic_play_black
             binding.btnMiniPlayPause.setImageResource(playPauseIcon)
             binding.btnNowPlayingPlayPause.setImageResource(playPauseIcon)
+            animateNowPlayingCoverScale(
+                isPlaying = state.isPlaying,
+                immediate = binding.layoutNowPlayingSheet.visibility != View.VISIBLE
+            )
             if (state.isPlaying) {
                 binding.tvNowPlayingTitle.restartMarquee()
                 binding.tvMiniTrackTitle.restartMarquee()
@@ -2055,9 +3911,7 @@ class MainActivity : AppCompatActivity() {
         // 3. Liked Status (ONLY WHEN LIKED CHANGES)
         if (displayedLiked != track.isLiked) {
             displayedLiked = track.isLiked
-            binding.btnNowPlayingHeart.setImageResource(
-                if (track.isLiked) R.drawable.ic_card_heart else R.drawable.ic_heart_outline
-            )
+            updateNowPlayingHeartUi(track.isLiked)
         }
 
         // 4. Repeat Mode (ONLY WHEN REPEAT MODE CHANGES)
@@ -2066,20 +3920,14 @@ class MainActivity : AppCompatActivity() {
             updateNowPlayingRepeatUi(state.repeatMode)
         }
 
-        // 5. Output Device & Bit-Perfect Badge (ONLY WHEN CHANGED)
-        if (displayedOutputDevice != state.outputDeviceName || displayedBitPerfect != state.isBitPerfect) {
+        // 5. Output Device & Honest Signal Status Badge (ONLY WHEN CHANGED)
+        if (displayedOutputDevice != state.outputDeviceName || displayedSignalBadge != state.signalStatusBadge) {
             displayedOutputDevice = state.outputDeviceName
-            displayedBitPerfect = state.isBitPerfect
-            binding.tvAudioOutputInfo.text = "Output: ${state.outputDeviceName}"
-            val bitPerfectLabel = when {
-                state.isBitPerfect -> "✓ Bit-perfect"
-                state.isHiResDriver -> "✓ Hi-Res Direct"
-                state.isUsbExclusive -> "✓ USB Direct"
-                else -> "Mixer"
+            displayedSignalBadge = state.signalStatusBadge
+            if (!state.isBufferingStream) {
+                binding.tvAudioOutputInfo.text = state.outputDeviceName
             }
-            binding.tvBitPerfectStatus.text = bitPerfectLabel
-            binding.tvBitPerfectStatus.setTextColor(ContextCompat.getColor(this, R.color.on_accent))
-            binding.ivBitPerfectIcon.setColorFilter(ContextCompat.getColor(this, R.color.on_accent))
+            updateNowPlayingSignalStyle(state)
         }
 
         // 6. SeekBar & Position Tick (throttled text update 1x/sec; skip hidden sheet work)
@@ -2141,11 +3989,13 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity, "USB DAC Terhubung: ${dac.name}", Toast.LENGTH_SHORT).show()
                 }
                 AudioPlayerController.syncVolumeToNative()
-                binding.tvNowPlayingVolumeLabel.text = AudioPlayerController.getNowPlayingVolumeLabel()
+                binding.tvNowPlayingVolumeLabel.text = formatCompactNowPlayingVolumeLabel()
                 val isUsb = (dac != null)
-                binding.btnNowPlayingVolume.setColorFilter(
-                    ContextCompat.getColor(this@MainActivity, if (isUsb) R.color.lime_primary else R.color.text_secondary)
-                )
+                val scheme = AudioSettingsRepository.getCurrentScheme()
+                val volTint = if (isUsb) scheme.accent else scheme.muted
+                binding.ivNowPlayingVolumeIcon.imageTintList = ColorStateList.valueOf(volTint)
+                binding.tvNowPlayingVolumeLabel.setTextColor(volTint)
+                binding.btnNowPlayingVolume.setColorFilter(volTint)
             }
         }
     }
@@ -2153,7 +4003,7 @@ class MainActivity : AppCompatActivity() {
     private fun observeVolume() {
         lifecycleScope.launch {
             AudioPlayerController.volumeFraction.collectLatest {
-                binding.tvNowPlayingVolumeLabel.text = AudioPlayerController.getNowPlayingVolumeLabel()
+                binding.tvNowPlayingVolumeLabel.text = formatCompactNowPlayingVolumeLabel()
             }
         }
     }
@@ -2167,6 +4017,22 @@ class MainActivity : AppCompatActivity() {
                 // If now playing sheet is open, close it first
                 if (binding.layoutNowPlayingSheet.visibility == View.VISIBLE) {
                     hideNowPlayingSheet()
+                    return
+                }
+
+                // If streaming album detail is open, close it back to Streaming tab
+                if (albumBinding.root.visibility == View.VISIBLE) {
+                    closeStreamAlbumDetail()
+                    return
+                }
+
+                // If streaming screen is open, return to Beranda
+                if (streamBinding.root.visibility == View.VISIBLE) {
+                    if (streamBinding.etStreamSearch.text?.isNotEmpty() == true) {
+                        streamBinding.etStreamSearch.setText("")
+                        return
+                    }
+                    switchNavTab(MainNavTab.BERANDA)
                     return
                 }
 
@@ -2819,23 +4685,109 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun animateNowPlayingCoverScale(isPlaying: Boolean, immediate: Boolean) {
+        val card = binding.cardNowPlayingCover
+        val targetScale = if (isPlaying) 1.0f else 0.91f
+        val density = resources.displayMetrics.density
+        val targetElevation = if (isPlaying) 16f * density else 5f * density
+        card.animate().cancel()
+        if (immediate) {
+            card.scaleX = targetScale
+            card.scaleY = targetScale
+            card.cardElevation = targetElevation
+        } else {
+            card.cardElevation = targetElevation
+            card.animate()
+                .scaleX(targetScale)
+                .scaleY(targetScale)
+                .setDuration(if (isPlaying) 320L else 240L)
+                .setInterpolator(
+                    if (isPlaying) android.view.animation.OvershootInterpolator(0.85f)
+                    else android.view.animation.DecelerateInterpolator(1.6f)
+                )
+                .start()
+        }
+    }
+
+    private fun updateNowPlayingHeartUi(isLiked: Boolean) {
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        binding.btnNowPlayingHeart.setImageResource(
+            if (isLiked) R.drawable.ic_card_heart else R.drawable.ic_heart_outline
+        )
+        binding.btnNowPlayingHeart.imageTintList = ColorStateList.valueOf(
+            if (isLiked) scheme.accent else scheme.muted
+        )
+    }
+
+    private fun updateNowPlayingEqUi() {
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        val active = AudioSettingsRepository.isGraphicEqEnabled
+        val color = if (active) scheme.accent else scheme.muted
+        binding.ivNowPlayingEqIcon.imageTintList = ColorStateList.valueOf(color)
+        binding.tvNowPlayingEqText.setTextColor(color)
+        binding.tvNowPlayingEqText.text = if (active) {
+            AppLanguageManager.translateString(AudioSettingsRepository.activeEqPresetName)
+        } else {
+            "EQ"
+        }
+    }
+
+    private fun updateNowPlayingSignalStyle(state: PlaybackState) {
+        val scheme = AudioSettingsRepository.getCurrentScheme()
+        val cleanStatus = state.signalStatusBadge.removePrefix("✓ ").trim()
+        binding.tvBitPerfectStatus.text = cleanStatus
+        if (state.isActuallyBitPerfect) {
+            val bpColor = if (AudioSettingsRepository.isObsidianGold) {
+                android.graphics.Color.parseColor("#E8C574")
+            } else {
+                scheme.accent
+            }
+            binding.ivBitPerfectIcon.imageTintList = ColorStateList.valueOf(bpColor)
+            binding.tvBitPerfectStatus.setTextColor(bpColor)
+        } else {
+            val dotColor = androidx.core.graphics.ColorUtils.setAlphaComponent(scheme.muted, 190)
+            val labelColor = androidx.core.graphics.ColorUtils.setAlphaComponent(scheme.text, 215)
+            binding.ivBitPerfectIcon.imageTintList = ColorStateList.valueOf(dotColor)
+            binding.tvBitPerfectStatus.setTextColor(labelColor)
+        }
+    }
+
+    private fun formatCompactNowPlayingVolumeLabel(): String {
+        val raw = AudioPlayerController.getNowPlayingVolumeLabel()
+        if (raw.contains("Locked", ignoreCase = true)) {
+            return "0 dB"
+        }
+        val dbMatch = Regex("""(-?\d+(?:\.\d+)?\s*dB)""").find(raw)
+        if (dbMatch != null && !raw.contains("0 dB DSP", ignoreCase = true)) {
+            return dbMatch.groupValues[1].replace("-0.0 dB", "0 dB").replace("0.0 dB", "0 dB")
+        }
+        val pctMatch = Regex("""(\d+%)""").find(raw)
+        if (pctMatch != null) {
+            return pctMatch.groupValues[1]
+        }
+        val pct = (AudioPlayerController.volumeFraction.value * 100f).toInt().coerceIn(0, 100)
+        return "$pct%"
+    }
+
     private fun updateNowPlayingRepeatUi(mode: RepeatMode) {
         val scheme = AudioSettingsRepository.getCurrentScheme()
-        if (mode != RepeatMode.OFF) {
-            // ON: Antagonistic high-contrast solid accent pill
-            binding.btnNowPlayingRepeat.backgroundTintList = ColorStateList.valueOf(scheme.accent)
-            binding.ivNowPlayingRepeatIcon.imageTintList = ColorStateList.valueOf(scheme.onAccent)
-            binding.tvNowPlayingRepeatText.setTextColor(scheme.onAccent)
-            binding.tvNowPlayingRepeatText.text = tr("Ulangi", "Repeat")
-        } else {
-            // OFF: Frosted glass surface, muted text & icon letting album backdrop shine softly through
-            val glassOff = ColorStateList.valueOf(
-                androidx.core.graphics.ColorUtils.setAlphaComponent(scheme.surface, 182)
-            )
-            binding.btnNowPlayingRepeat.backgroundTintList = glassOff
-            binding.ivNowPlayingRepeatIcon.imageTintList = ColorStateList.valueOf(scheme.muted)
-            binding.tvNowPlayingRepeatText.setTextColor(scheme.muted)
-            binding.tvNowPlayingRepeatText.text = tr("Ulangi", "Repeat")
+        binding.btnNowPlayingRepeat.backgroundTintList = null
+        when (mode) {
+            RepeatMode.ONE -> {
+                binding.ivNowPlayingRepeatIcon.imageTintList = ColorStateList.valueOf(scheme.accent)
+                binding.tvNowPlayingRepeatText.setTextColor(scheme.accent)
+                binding.tvNowPlayingRepeatText.text = tr("Ulangi 1", "Repeat 1")
+            }
+            RepeatMode.ALL -> {
+                binding.ivNowPlayingRepeatIcon.imageTintList = ColorStateList.valueOf(scheme.accent)
+                binding.tvNowPlayingRepeatText.setTextColor(scheme.accent)
+                binding.tvNowPlayingRepeatText.text = tr("Ulangi", "Repeat")
+            }
+            RepeatMode.OFF -> {
+                binding.ivNowPlayingRepeatIcon.imageTintList = ColorStateList.valueOf(scheme.muted)
+                binding.tvNowPlayingRepeatText.setTextColor(scheme.muted)
+                binding.tvNowPlayingRepeatText.text = tr("Ulangi", "Repeat")
+            }
         }
     }
 

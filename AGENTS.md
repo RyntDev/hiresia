@@ -9,7 +9,7 @@ Compact guide for coding agents working on **Hiresia** (`com.hiresia.audioplayer
 4. **Token-Efficient Workflow:**
    - Read only the target file/line range listed below instead of running broad repo scans.
    - Batch independent edits; run a single quiet build (`./gradlew assembleDebug --quiet`) after finishing all edits.
-   - Keep `CHANGELOG.md` updated only when preparing a version bump or release.
+   - **Active Target Version (`1.1.5`):** Always record notable features, improvements, and bug fixes in `CHANGELOG.md` under `## [1.1.5] - In Development`. **Never bump to a newer version** (e.g., `1.1.6`, `1.2.0`) without explicit user confirmation. Only create local commits/tags (`git tag -a vx.y.z -m "Release vx.y.z"`) or `git push` to GitHub when the user explicitly asks.
    - Never commit local paths, keystores, APKs, or `.cache/` files.
 5. **UI/UX Performance Guardrails:**
    - Never call JNI/volume formatters or unconditional `TextView.setText()` inside the 20–30 Hz `playbackState` loop; skip updates when the Now Playing sheet is hidden.

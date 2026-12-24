@@ -17,6 +17,12 @@ Powered by a custom **C++20 NDK native audio engine** (`libusbaudioengine.so`) w
 
 <img src="docs/screenshots/hero-showcase.png" alt="Hiresia Obsidian Gold UI Showcase" width="100%" />
 
+<p align="center">
+  <a href="https://sociabuzz.com/rynodev/tribe" target="_blank" rel="noopener noreferrer">
+    <img src="docs/support-banner.svg" alt="Buy Me a Coffee — Support Hiresia Development on SociaBuzz" width="100%" />
+  </a>
+</p>
+
 </div>
 
 ---
@@ -76,14 +82,9 @@ Hiresia works **100% offline** for local audio playback with **zero accounts, an
 
 ## Feedback, Contact & Support
 
-<p align="center">
-  <a href="https://sociabuzz.com/rynodev/tribe" target="_blank" rel="noopener noreferrer">
-    <img src="docs/support-banner.svg" alt="Buy Me a Coffee — Support Hiresia Development on SociaBuzz" width="100%" />
-  </a>
-</p>
-
 - **Direct Contact (Support, Legal / Takedown Requests):** [rynodev2@gmail.com](mailto:rynodev2@gmail.com)
 - **Found a bug or have an idea?** Open a [GitHub Issue](../../issues) or submit a private report (with optional screenshots/audio samples up to 10 MB, no GitHub account needed) via the **[Bug Report & Feedback Form](https://docs.google.com/forms/d/e/1FAIpQLSfe809fZb4Sg_37t5HjpQ0gW2WjYzNYuhyE4QPkKRHKc0DDBw/viewform)**.
+- **Support Development:** [Support RyntDev on SociaBuzz](https://sociabuzz.com/rynodev/tribe)
 - **Disclaimer & Modular Streaming Providers:** Hiresia is an open-source audio player that does **not** host, redistribute, or store copyrighted media files. All online streaming integrations are strictly isolated inside `app/src/main/java/com/hiresia/audioplayer/streaming/` and registered through `StreamingModuleRegistry.kt`. If you are a rights holder or service operator requesting modification or removal of a specific integration, please email **[rynodev2@gmail.com](mailto:rynodev2@gmail.com)** and we will respond promptly.
 
 ---
